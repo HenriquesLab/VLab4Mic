@@ -78,7 +78,9 @@ os.makedirs(output_dir, exist_ok=True)
 #######
 # split_z: False counts corners on both rings of the pore together,
 # True keeps only the ring above the mean z (one side of the pore)
-SPLIT_Z_CONDITIONS = {"Both sides of NPC": False, "One side of NPC": True}
+SPLIT_Z_CONDITIONS = {"Both rings": False, "One ring": True}
+# not used in fig2_npc_label_distinguishability (probe or modality colours)
+SIDES_COLOURS = {"Both rings": "#94b76c", "One ring": "#b0549f"}  # sage green, magenta
 min_locs_per_segment = 4
 n_corners = 8
 sectorcounting_params_le = dict(
@@ -127,7 +129,7 @@ print(summary)
 
 ######## plot 1, both split_z conditions in one boxplot
 fig, ax = plt.subplots(figsize=(7, 3.5))
-sns.boxplot(data=merged, x="labelling_efficiency", y="n_corners", hue="sides", ax=ax)
+sns.boxplot(data=merged, x="labelling_efficiency", y="n_corners", hue="sides", palette=SIDES_COLOURS, ax=ax)
 plt.xlabel("Labelling efficiency")
 plt.ylabel("Number of Corners detected")
 plt.title("Corners detected on NPC simuations" + "\n" + "Min locs per sector = " + str(min_locs_per_segment))
@@ -139,7 +141,7 @@ plt.close()
 
 # plot 6, both split_z conditions in one boxplot
 fig, ax = plt.subplots(figsize=(7, 3.5))
-sns.boxplot(data=merged, x="labelling_efficiency", y="radius_fit", hue="sides", ax=ax)
+sns.boxplot(data=merged, x="labelling_efficiency", y="radius_fit", hue="sides", palette=SIDES_COLOURS, ax=ax)
 plt.xlabel("Labelling efficiency")
 plt.ylabel("Radius fit")
 ax.legend(title=None)
@@ -176,7 +178,7 @@ for sides, split_z in SPLIT_Z_CONDITIONS.items():
 
 ### plot 4
 # the images do not depend on split_z
-images_per_le = counting_measures["Both sides of NPC"]
+images_per_le = counting_measures["Both rings"]
 n_le = len(labelling_efficiencies)
 nrows = 5
 fig, ax = plt.subplots(nrows, n_le, figsize=(30,10))
@@ -219,7 +221,7 @@ for _, row in examples:
         dist = np.abs(row["points"][:, :2] - row["centre"]).max()
         example_lim = max(example_lim, 1.05 * dist)
 for name, row in examples:
-    fig = plot_ring_corners(row, lim=example_lim)
+    fig = plot_ring_corners(row, lim=example_lim, point_colour="k")
     filename = my_experiment_le.date_as_string + 'vlab4mic_npc_corners_example_' + name + '.png'
     filename2 = os.path.join(output_dir, filename)
     fig.savefig(filename2, dpi=300, bbox_inches='tight')

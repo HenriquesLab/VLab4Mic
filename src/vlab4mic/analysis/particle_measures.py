@@ -458,7 +458,7 @@ def ring_corners_from_replicates(
     return pd.DataFrame(rows), images, rows
 
 
-def plot_ring_corners(result, axes=None, lim=None):
+def plot_ring_corners(result, axes=None, lim=None, point_colour=None):
     """
     Steps of count_ring_corners for one particle.
 
@@ -478,6 +478,10 @@ def plot_ring_corners(result, axes=None, lim=None):
     lim : float, optional
         Half-width of every panel, in nm; panel (a) is centred on the fitted
         centre. Default: 1.3 * r_max for (b) and (c), (a) autoscaled.
+    point_colour : matplotlib colour, optional
+        Colour of the kept localisations in every panel, with the excluded
+        ones in grey in every panel. Default: kept in C0 and coloured by
+        segment in (c), excluded shown in (a) only.
 
     Returns
     -------
@@ -498,7 +502,8 @@ def plot_ring_corners(result, axes=None, lim=None):
 
     ax = axes[0]
     ax.scatter(*xy[~kept].T, s=6, c="0.7", label="excluded")
-    ax.scatter(*xy[kept].T, s=6, c="C0", label="kept")
+    kept_colour = "C0" if point_colour is None else point_colour
+    ax.scatter(*xy[kept].T, s=6, c=kept_colour, label="kept")
     if result["centre"] is not None:
         c = result["centre"]
         ax.plot(*(c + result["radius"] * circle).T, "k-", lw=1, label="fixed-radius fit")
@@ -512,7 +517,9 @@ def plot_ring_corners(result, axes=None, lim=None):
     r_edge = result["r_max"]
     ax = axes[1]
     if len(al):
-        ax.scatter(*al[kept].T, s=6, c="C0")
+        if point_colour is not None:
+            ax.scatter(*al[~kept].T, s=6, c="0.7")
+        ax.scatter(*al[kept].T, s=6, c=kept_colour)
         ax.plot(*(result["radius"] * circle).T, "k-", lw=1)
         ax.set_title(f"(b) aligned, phi_rot = {np.degrees(result['phi_rot']):.1f} deg")
     else:
@@ -520,7 +527,11 @@ def plot_ring_corners(result, axes=None, lim=None):
 
     ax = axes[2]
     if len(al):
-        ax.scatter(*al[kept].T, s=8, c=result["segment"], cmap="tab10", vmin=-0.5, vmax=9.5)
+        if point_colour is None:
+            ax.scatter(*al[kept].T, s=8, c=result["segment"], cmap="tab10", vmin=-0.5, vmax=9.5)
+        else:
+            ax.scatter(*al[~kept].T, s=8, c="0.7")
+            ax.scatter(*al[kept].T, s=8, c=point_colour)
         for k in range(n):
             edge = (k + 0.5) * period
             ax.plot([0, r_edge * np.cos(edge)], [0, r_edge * np.sin(edge)], "k-", lw=0.5)
