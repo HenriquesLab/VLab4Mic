@@ -370,7 +370,11 @@ def boxed_label(ax, text, side, fontsize=40, inset=0.02, thickness=0.22, gap=0.0
 for i, mod in enumerate(modalities):
     axs[0,i].imshow(sim_vs_exp[mod][1], cmap="grey")
     axs[0,i].tick_params(left=False, bottom=False, labelleft=False, labelbottom=False)
-    boxed_label(axs[0,i], f"{mod}", "top")
+    if mod == "AiryScan":
+        mod_name = "Airyscan"
+    else:
+        mod_name = mod
+    boxed_label(axs[0,i], f"{mod_name}", "top")
     axs[1,i].imshow(sim_vs_exp[mod][0], cmap="grey")
     axs[1,i].tick_params(left=False, bottom=False, labelleft=False, labelbottom=False)
     scalebar = AnchoredSizeBar(axs[1,i].transData,
@@ -383,7 +387,7 @@ for i, mod in enumerate(modalities):
                            frameon=False,
                            size_vertical=mods_scalebar[mod]["hight"])
     axs[1,i].add_artist(scalebar)
-boxed_label(axs[0,0], "Real", "left")
+boxed_label(axs[0,0], "Experimental", "left")
 boxed_label(axs[1,0], "Simulated", "left")
 plt.tight_layout(h_pad=0, w_pad=3)
 name = my_experiment.date_as_string + 'vlab4mic_fig2_NPC.png'
