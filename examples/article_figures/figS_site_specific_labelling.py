@@ -82,10 +82,14 @@ my_experiment.structure.show_target_labels(
     target_size=30,
     axesoff=False
     )
-ax1.set_xlabel("Angstroms")
+ax1.set_xlabel("Nanometers")
 ax1.set_zticks([])
 ax1.set_yticklabels([])
-ax1.set_xticklabels([0,20,40,60,80,100])
+# structure coordinates are in Angstroms; place ticks every 2 nm from the axis origin
+xmin, xmax = ax1.get_xlim()
+xticks_nm = np.arange(0, (xmax - xmin) / 10 + 1e-9, 2)
+ax1.set_xticks(xmin + xticks_nm * 10)
+ax1.set_xticklabels([f"{t:g}" for t in xticks_nm])
 # 
 ax2 = fig.add_subplot(1,3,2)
 ax2.imshow(image_zoomed1, cmap="grey")

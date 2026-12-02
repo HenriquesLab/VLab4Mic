@@ -89,18 +89,30 @@ images, noisless_images = my_experiment.run_simulation()
 # prepare output image for multichannel plot
 zoom_factor = 0.8 # focus on the center of the image
 modalitiy_name = modalities[0]
-R = zoom_img(images[modalitiy_name]["ch0"][0], zoom_in=zoom_factor)
-R = R / np.max(R)
-G = zoom_img(images[modalitiy_name]["ch1"][0], zoom_in=zoom_factor)
-G = G / np.max(G)
-B = zoom_img(images[modalitiy_name]["ch2"][0], zoom_in=zoom_factor)
+A = zoom_img(images[modalitiy_name]["ch0"][0], zoom_in=zoom_factor)
+A = A / np.max(A)
+B = zoom_img(images[modalitiy_name]["ch1"][0], zoom_in=zoom_factor)
 B = B / np.max(B)
-# plot 
+C = zoom_img(images[modalitiy_name]["ch2"][0], zoom_in=zoom_factor)
+C = C / np.max(C)
+# colour each chain: A magenta, B green, C cyan
+magenta, green, cyan = (1, 0, 1), (0, 1, 0), (0, 1, 1)
+def colorise(img, colour):
+    return np.dstack([img * colour[0], img * colour[1], img * colour[2]])
+A_rgb = colorise(A, magenta)
+B_rgb = colorise(B, green)
+C_rgb = colorise(C, cyan)
+merge = np.clip(A_rgb + B_rgb + C_rgb, 0, 1)
+# plot
 fig = plt.figure()
 ax = RGBAxes(fig, [0.1, 0.1, 0.8, 0.8], pad=0.0)
-ax.imshow_rgb(R, G, B)
-ax.RGB.set_xticklabels([])
-ax.RGB.set_yticklabels([])
+ax.RGB.imshow(merge)
+ax.R.imshow(A_rgb)
+ax.G.imshow(B_rgb)
+ax.B.imshow(C_rgb)
+for panel in (ax.RGB, ax.R, ax.G, ax.B):
+    panel.set_xticks([])
+    panel.set_yticks([])
 scalebar = AnchoredSizeBar(ax.RGB.transData,
                            10, '20 nm', 'lower right', # we know each pixel is 2nm
                            pad=2,
