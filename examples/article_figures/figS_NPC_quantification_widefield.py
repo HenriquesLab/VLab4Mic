@@ -21,6 +21,9 @@ structure = "7R5K"
 probe_template = "GFP_w_nanobody"
 probe_target_type = "Sequence"
 probe_target_value = "ELAVGSL" # Sequence in the C-terminal of Nup96
+# Published labelling efficiency (Thevathasan et al. 2019), as in fig2_npc_panel
+gfp_nanobody_labelling_efficiency = 0.613  # Nup96-GFP + anti-GFP nanobody
+probe_DoL = 2
 modalities = ["Widefield", ]
 
 # fetch experimental image from URL
@@ -43,7 +46,10 @@ _1, _2, experiment = experiments.image_vsample(
     probe_template=probe_template,
     probe_target_type=probe_target_type,
     probe_target_value=probe_target_value,
+    probe_DoL=probe_DoL,
+    labelling_efficiency=gfp_nanobody_labelling_efficiency,
     multimodal=modalities,
+    random_rotations=True,  # as in fig2_npc_panel
     clear_experiment=True,
     run_simulation=False,
     random_seed=random_seed

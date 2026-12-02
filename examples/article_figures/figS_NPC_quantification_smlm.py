@@ -99,6 +99,8 @@ structure = "7R5K"
 probe_template = "SNAP-tag"
 probe_target_type = "Sequence"
 probe_target_value = "ELAVGSL" # Sequence in the C-terminal of Nup96
+# Published labelling efficiency (Thevathasan et al. 2019), as in fig2_npc_panel
+snap_labelling_efficiency = 0.58  # Nup96-SNAP-tag (SMLM)
 modalities = ["SMLM", ]
 
 # Prepare experiment object
@@ -107,8 +109,9 @@ _1, _2, experiment = experiments.image_vsample(
     probe_template=probe_template,
     probe_target_type=probe_target_type,
     probe_target_value=probe_target_value,
-    labelling_efficiency=0.8,
+    labelling_efficiency=snap_labelling_efficiency,
     multimodal=modalities,
+    random_rotations=True,  # as in fig2_npc_panel
     SMLM={"exp_time": 0.0002},
     clear_experiment=True,
     run_simulation=False,

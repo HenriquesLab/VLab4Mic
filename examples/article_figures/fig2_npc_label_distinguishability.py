@@ -830,8 +830,6 @@ def plot_figure(examples, features, values, sweep, prefix):
     # the value of the sweep closest to the labelling efficiencies of the other panels,
     # shown in detail in g
     ax_f.axvspan(SWEEP_HIGHLIGHT - 0.03, SWEEP_HIGHLIGHT + 0.03, color="0.92", zorder=0)
-    ax_f.text(SWEEP_HIGHLIGHT, 0.98, "g", transform=ax_f.get_xaxis_transform(),
-              ha="center", va="top", fontsize=8, fontweight="bold", color="0.4")
     if sweep is not None:
         for label in labels[1:]:
             data = sweep[sweep.label == label].sort_values("labelling_efficiency")
