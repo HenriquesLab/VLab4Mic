@@ -37,7 +37,8 @@ n_probes = 200  # probes drawn per site
 n_rim_points = 100  # tilted directions sampled to trace the tilt cone
 
 normal_colour = "#222222"
-probe_colour = "#377eb8"
+probe_colour = "#984ea3"  # vlab4mic default emitter colour
+epitope_colour = "#01579D"  # vlab4mic default source colour
 cone_colour = "red"
 
 
@@ -74,11 +75,11 @@ def draw_site(ax, epitope, tips, tilt, rng):
         ax.plot(*cone_rim(epitope, tilt, rng).T, color=cone_colour, lw=1, clip_on=False)
     normal_tip = epitope + 1.3 * probe_length * normal
     #ax.plot(*np.stack([epitope, normal_tip]).T, color=normal_colour, lw=1.5)
-    ax.scatter(*epitope, color=normal_colour, s=25, depthshade=False, clip_on=False)
+    ax.scatter(*epitope, color=epitope_colour, s=25, depthshade=False, clip_on=False)
 
 
 def add_legend(ax):
-    ax.plot([], [], color=normal_colour, marker="o", ls="none", ms=6, label="Epitope")
+    ax.plot([], [], color=epitope_colour, marker="o", ls="none", ms=6, label="Epitope")
     ax.plot([], [], color=probe_colour, marker="o", ls="none", ms=4, label="Probe emitter")
     ax.plot([], [], color=cone_colour, label="Tilt cone")
     ax.legend(loc="upper left")
@@ -254,7 +255,7 @@ legend = (
     f"The probe axis is tilted from the normal by {', '.join(str(t) for t in tilts)}° (along x) with a "
     "random azimuth, so before wobble it lies on the tilt cone (red circle), and is then wobbled about "
     f"the tilted axis by {', '.join(str(w) for w in wobbles)}° (along y). Each site shows the emitters "
-    f"(blue) of {n_probes} probes with length {probe_length}; black dots mark the epitopes.\n\n"
+    f"(magenta) of {n_probes} probes with length {probe_length}; blue dots mark the epitopes.\n\n"
     "Normals. Normals estimated for target sites by fitting a local plane to neighbouring sites (top row) "
     "and by scaling about the centroid of the sites (bottom row), on a flat lattice, a sphere, "
     "a cylinder (side view) and the nuclear pore complex (PDB 7R5K, Nup96 C-terminal "
