@@ -230,14 +230,16 @@ _1, _2, my_experiment = experiments.image_vsample(
     random_rotations=False,
     random_seed=random_seed
 )
-my_experiment.structure.show_target_labels(with_normals=True, with_assembly_atoms=True, assembly_fraction=0.001, view_init=[20,0,0], axesoff=True, show_axis=False, reference_point=False, axis_object=axs_n[1, 3])
+my_experiment.structure.show_target_labels(with_normals=True, with_assembly_atoms=True, assembly_fraction=0.001, view_init=[20,0,0], axesoff=True, show_axis=False, reference_point=False, axis_object=axs_n[1, 3],
+                                           target_plotcolour=epitope_colour, target_size=20)
 axs_n[1, 3].set_title("NPC (7R5K)")
 fill_box(axs_n[1, 3], zoom=1.5)
 # by plane
 n_neighbours_npc = 2
 my_experiment.set_structure_normal_params(mode="local_plane", n_neighbours=n_neighbours_npc)
 my_experiment.structure.assign_normals2targets()
-my_experiment.structure.show_target_labels(with_normals=True, with_assembly_atoms=True, assembly_fraction=0.001, view_init=[20,0,0], axesoff=True, show_axis=False, reference_point=False, axis_object=axs_n[0, 3])
+my_experiment.structure.show_target_labels(with_normals=True, with_assembly_atoms=True, assembly_fraction=0.001, view_init=[20,0,0], axesoff=True, show_axis=False, reference_point=False, axis_object=axs_n[0, 3],
+                                           target_plotcolour=epitope_colour, target_size=20)
 axs_n[0, 3].set_title("NPC (7R5K)")
 fill_box(axs_n[0, 3], zoom=1.5)
 
