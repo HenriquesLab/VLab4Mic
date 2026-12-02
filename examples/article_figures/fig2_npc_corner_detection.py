@@ -21,7 +21,6 @@ N_SEGMENTS = 8  # maximum number of segments of the ring in 2D
 nlocalisations=10
 EXAMPLE_REPLICATE = 0
 RENDERING_KERNEL = 3
-depth_of_field_nm = 20
 depth_of_field_nm = 1000
 
 labelling_efficiencies = [0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1]

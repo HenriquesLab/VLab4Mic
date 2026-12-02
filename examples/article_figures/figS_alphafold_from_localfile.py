@@ -3,6 +3,7 @@ import os
 import matplotlib.pyplot as plt
 from vlab4mic import experiments
 from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
+from matplotlib.ticker import FuncFormatter
 np.random.seed(44)
 
 structure = "PATH/TO/YOUR/LOCAL/MODEL/AF-P00520-F1-model_v6.cif"
@@ -63,7 +64,11 @@ experiment.structure.show_target_labels(
     reference_point=False
 )
 ax.set_title('Target sites on structure \n' + f' ({structure_name})')
-ax.set_ylabel('Angstroms')
+# structure coordinates are in Angstroms; show tick values in nanometers
+angstrom_to_nm = FuncFormatter(lambda v, pos: f"{v/10:g}")
+ax.yaxis.set_major_formatter(angstrom_to_nm)
+ax.zaxis.set_major_formatter(angstrom_to_nm)
+ax.set_ylabel('Nanometers')
 ax.set_xticklabels([])
 # panel 2
 ax = fig.add_subplot(132, projection="3d")
