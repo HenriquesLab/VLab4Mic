@@ -1473,7 +1473,7 @@ class LabeledInstance:
                     lab_plotparams["plotmarker"] = emitter_plotmarker
                 if emitter_plotcolour is not None:
                     lab_plotparams["plotcolour"] = emitter_plotcolour
-                if self.emitters[labs].shape[0] == 0:
+                if self.emitters[labs] is None or self.emitters[labs].shape[0] == 0:
                     print(f'No emitters for label {labs}')
                 else:
                     add_ax_scatter(
