@@ -116,7 +116,7 @@ ax.set_xticks([])
 ax.set_yticks([])
 ax.set_title('Simulated SMLM Image')
 scalebar = AnchoredSizeBar(ax.transData,
-                           '', 'lower right',
+                           100, '', 'lower right',
                            pad=2,
                            color='white',
                            frameon=False,
