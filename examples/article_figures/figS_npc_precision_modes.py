@@ -31,7 +31,9 @@ assembling the figure:
 - images/: per condition and probe, the SMLM image seen from above (VLab4Mic
   rendering) and the side view (x-z, localisations rendered with a Gaussian of
   the lateral and axial precision), for one pore and summed over all
-  realisations, as 32-bit TIFF (pixel size in the metadata), plus overview
+  realisations, as 32-bit TIFF (pixel size in the metadata). The single pore
+  is the one closest to the median Ashman's D and ring radius of its
+  condition (each in units of its s.d.). Plus overview
   montages (png) with scale bars.
 - plots (png and svg, editable text): precision vs photons, ring radius vs
   photons (published radii dotted), ring width vs photons, ring separation
@@ -149,6 +151,16 @@ def measure_pore(record):
     return out
 
 
+def distance_to_median(measures, all_measures, keys=("ashman_d", "radius_nm")):
+    """Distance of one pore to the median pore of its condition, each measure in units of its s.d."""
+    distance = 0
+    for k in keys:
+        values = np.array([m[k] for m in all_measures])
+        sd = values.std() or 1
+        distance += ((measures[k] - np.median(values)) / sd) ** 2
+    return np.sqrt(distance)
+
+
 def crop_centre(image, pixel_nm):
     half = int(round(CROP_NM / pixel_nm / 2))
     r, c = image.shape[0] // 2, image.shape[1] // 2
@@ -200,6 +212,7 @@ for i, (label, probes) in enumerate(LABELS.items()):
             experiment.update_modality(modality_name="SMLM", precision_model="photon_limited")
         experiment.set_modality_acq(modality_name="SMLM", exp_time=settings["photons"] / photons_per_second)
         top_sum, side_sum = 0, 0
+        candidates = []  # (measures, top, side) of pores used in both the lateral and axial fits
         for result in experiment.run_replicates(N_REALISATIONS, modality="SMLM"):
             record = list(result["positions"]["SMLM"]["ch0"].values())[0]
             measures = measure_pore(record)
@@ -209,10 +222,13 @@ for i, (label, probes) in enumerate(LABELS.items()):
             side = render_side(record["localisations"], measures["lateral_precision_nm"],
                                measures["axial_precision_nm"])
             top_sum, side_sum = top_sum + top, side_sum + side
-            # one pore: the first used in the lateral fit
-            if measures["used_lateral"] and ("top", "single", condition, label) not in images:
-                images[("top", "single", condition, label)] = top
-                images[("side", "single", condition, label)] = side
+            if measures["used_lateral"] and measures["used_axial"]:
+                candidates.append((measures, top, side))
+        # one pore: the closest to the median Ashman's D and ring radius of the condition
+        if candidates:
+            _, top, side = min(candidates, key=lambda c: distance_to_median(c[0], [m for m, _, _ in candidates]))
+            images[("top", "single", condition, label)] = top
+            images[("side", "single", condition, label)] = side
         images[("top", "sum", condition, label)] = top_sum
         images[("side", "sum", condition, label)] = side_sum
     experiment.save_parameters(experiment.output_directory, name=f"{OUTPUT_NAME}_{label.replace(' ', '_')}")
