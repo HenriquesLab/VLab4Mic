@@ -8,7 +8,8 @@ are a fixed set of conjugation sites (exact_dol), as many as the degree of
 labelling; for GFP all emitter sites are drawn. The probes are built with
 generate_virtual_sample on its default structure (1XI5), which is not
 drawn (random seed 24). Axes are hidden and no scale bars are drawn; they
-are added when the figure is assembled.
+are added when the figure is assembled. The panel in the article shows the
+antibody, nanobody and GFP only; the GFP_w_nanobody drawing is not used.
 
 Run:     python ed_fig10a_probe_examples.py
 Cost:    light (probe models only; no image is simulated).

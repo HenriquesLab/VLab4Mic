@@ -72,8 +72,9 @@ Environment variables: VLAB4MIC_N_REALISATIONS (100 per lattice and
 condition; e.g. 5 for a quick run), VLAB4MIC_N_PERMUTATIONS (200),
 VLAB4MIC_N_WORKERS (1; sweeps and scoring in parallel processes, about
 4 GB of memory each), VLAB4MIC_SAVE_IMAGES (0; 1 saves the simulated images
-as TIFF, one folder per sweep). The full run simulates 27,000 images
-(Supp. Table S3: about 33 min with 16 processes on a 32-core workstation);
+as TIFF, one folder per sweep). The full run simulates 28,000 images and
+computes 140 scores (Supp. Table S3: about 35 min with 16 processes on a
+32-core workstation, scoring included);
 on a laptop keep N_WORKERS low, as each worker holds its own copy of the
 models.
 """

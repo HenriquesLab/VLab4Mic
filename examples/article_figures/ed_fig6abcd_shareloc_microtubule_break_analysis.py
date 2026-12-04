@@ -18,10 +18,8 @@ of GAPS_NM (0, 5, 10, 25, 50, 100 and 200 nm; the figure uses 50 and 100 nm,
 see FIGURE_EXAMPLE_GAPS_NM). A gap of 0 nm is a second, independently
 simulated intact filament, a negative control. Imaging is SMLM with a fixed
 5 nm lateral and axial localisation precision and 2 nm pixels (SMLM default),
-in a 1000 x 1000 x 10 nm field. Note on localisations per emitter: COMMON
-passes n_localisations=30, but update_modality reads this setting as
-nlocalisations and ignores unknown names, so the SMLM default (5
-localisations per emitter on average) is the one used.
+in a 1000 x 1000 x 10 nm field, with the SMLM default of 5 localisations
+per emitter on average.
 
 Measures. Every image is measured with measure_filaments (widths, mask
 continuity, number of mask segments, eccentricities and strip profiles),
@@ -235,8 +233,6 @@ COMMON = dict(
     SMLM=dict(
         lateral_precision=5,  # nm
         axial_precision=5,  # nm
-        # not read: update_modality expects nlocalisations, so the SMLM default (5) is used
-        n_localisations=30,
         precision_model="fixed",  # not photon-limited
     ),
     clear_experiment=True,
