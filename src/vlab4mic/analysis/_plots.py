@@ -17,6 +17,43 @@ def sns_heatmap_pivots(
     na_as_zero = True,
     **kwargs,
 ):
+    """
+    Heatmaps of the mean and standard deviation of a metric per category.
+
+    One row of two panels (mean, standard deviation) per category, from
+    the output of sweep.pivot_dataframes_byCategory.
+
+    Parameters
+    ----------
+    df_pivots : dict
+        {category: [mean pivot table, standard deviation pivot table]}.
+    titles : dict
+        Must have the key "category" (name used in the panel titles).
+    conditions_cmaps : list, optional
+        Colour map per category. Default "mako" for all.
+    annotations : bool, optional
+        Write the values in the cells. Default False.
+    cmaps_range : str, optional
+        "same": mean panels on a 0 to 1 colour scale; "each": scale of each
+        panel from its data. Default "same".
+    figsize : list, optional
+        Figure size. Default [12, 10].
+    return_figure : bool, optional
+        Close and return the figure. Default False (returns None).
+    metric_name : str, optional
+        Metric name for the titles. Default "Metric".
+    decimals : str, optional
+        Not used.
+    na_as_zero : bool, optional
+        Show missing values as 0 (the pivot tables are changed in place).
+        Default True.
+    **kwargs
+        Passed to seaborn.heatmap (annot_kws sets the annotation style).
+
+    Returns
+    -------
+    matplotlib.figure.Figure or None
+    """
     conditions = list(df_pivots.keys())
     nconditions = len(conditions)
     if "annot_kws" not in kwargs.keys():
@@ -85,6 +122,14 @@ def sns_heatmap_pivots(
 
 
 def show_references(references):
+    """
+    Show reference images side by side.
+
+    Parameters
+    ----------
+    references : dict
+        {condition name: 2-D image}, at least two entries.
+    """
     n_conditions = len(list(references.keys()))
     f, axes = plt.subplots(1, n_conditions, figsize=(12, 10))
     i = 0
@@ -97,6 +142,24 @@ def show_references(references):
 def show_example_test(
     queries, params, condition="STED_demo", replica_number=1, query_variant=0
 ):  #
+    """
+    Show one simulated image of a parameter combination (legacy).
+
+    Parameters
+    ----------
+    queries : dict
+        {combination name: {replica: {condition: [images]}}}, where the
+        combination name is the parameter values, truncated to 6 decimals,
+        joined by commas.
+    params : sequence of float
+        Parameter values of the combination.
+    condition : str, optional
+        Condition (modality) name. Default "STED_demo".
+    replica_number : int, optional
+        Replica to show. Default 1.
+    query_variant : int, optional
+        Index of the image within the condition. Default 0.
+    """
     param_values = [truncate(p, 6) for p in params]
     print(param_values)
     combination_pars = [str(val) for val in param_values]

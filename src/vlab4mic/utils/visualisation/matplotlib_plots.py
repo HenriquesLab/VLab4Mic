@@ -6,6 +6,12 @@ from scipy.ndimage import rotate
 
 
 def add_ax_scatter(plotobj, trgt_dictionary, fraction=1):
+    """
+    Scatter the coordinates of a formatted dictionary on a 3D axis.
+
+    trgt_dictionary is as made by format_coordinates. If fraction < 1, a
+    random subset of that fraction of the points is shown.
+    """
     if trgt_dictionary["coordinates"].shape[0] == 0:
         print(f"No emitters to show.")
     else:
@@ -39,11 +45,15 @@ def add_ax_scatter(plotobj, trgt_dictionary, fraction=1):
 
 
 def draw1nomral_segment(points_normal, figure, lenght=100, colors=["g", "y"]):
-    # points_normals is a list of 2 elements
-    # first element are the normals
-    # second element are ponts in space
+    """
+    Draw one axis on a 3D axis as a segment of length lenght.
+
+    points_normal is a dict with "pivot" (start point) and "direction"
+    (vector, need not be unit length). The segment is drawn in colors[0]
+    and its end point in colors[1].
+    """
     starts = points_normal["pivot"]
-    normal = points_normal["direction"]  # this ones might not be normalized to 1
+    normal = points_normal["direction"]  # might not be normalised to 1
     normalized = normal / np.linalg.norm(normal)
     ends = starts + normalized * lenght
     figure.plot(
@@ -56,11 +66,15 @@ def draw1nomral_segment(points_normal, figure, lenght=100, colors=["g", "y"]):
 
 
 def draw_nomral_segments(points_normal, figure, lenght=100, colors=["g", "y"], **kwargs):
-    # points_normals is a list of 2 elements
-    # first element are the normals
-    # second element are ponts in space
+    """
+    Draw normals on a 3D axis as segments of length lenght.
+
+    points_normal is a list of 2 arrays: the normals (Nx3) and their start
+    points (Nx3). Segments are drawn in colors[0] and start points in
+    colors[1]. Returns the axis.
+    """
     starts = points_normal[1]
-    normals = points_normal[0]  # this ones might not be normalized to 1
+    normals = points_normal[0]  # might not be normalised to 1
 
     for i in range(starts.shape[0]):
         normalized = normals[i]
@@ -80,6 +94,27 @@ def draw_nomral_segments(points_normal, figure, lenght=100, colors=["g", "y"], *
 
 
 def stack_projection(stack, angle=45, axes=(1,2), method = "sd", zdepth = False):
+    """
+    Rotate a 3D stack and project it along its last axis.
+
+    Parameters
+    ----------
+    stack : numpy.ndarray
+        3D image stack.
+    angle : float, optional
+        Rotation angle in degrees, in the plane given by axes. Default 45.
+    axes : tuple of int, optional
+        Axes defining the rotation plane. Default (1, 2).
+    method : str, optional
+        Projection: "max", "sd", "mean" or "sum". Default "sd".
+    zdepth : bool, optional
+        If True, slices are weighted by depth before projecting.
+
+    Returns
+    -------
+    numpy.ndarray or None
+        2D projection, or None if method is not recognised.
+    """
     projection = None
     zstack = copy.copy(stack)
     rotated = rotate(zstack, angle=angle, axes=axes, reshape=False, order=3)  # order=3: cubic interpolation
@@ -100,6 +135,13 @@ def stack_projection(stack, angle=45, axes=(1,2), method = "sd", zdepth = False)
     return projection
 
 def plot_projection(stack, angle=45, plane="XY", method = "max", zdepth=False):
+    """
+    Show a rotated projection of a 3D stack (see stack_projection).
+
+    plane selects the rotation axes: "XY" -> (1, 2), "XZ" -> (0, 2),
+    "YZ" -> (0, 1). method defaults to "max". Raises ValueError for any
+    other plane.
+    """
     if plane == "XY":
         axes = (1, 2)
     elif plane == "XZ": 

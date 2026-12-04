@@ -16,6 +16,30 @@ def match_image_sizes(
     simulated_image_pixelsize_nm=None,
     simulated_image_mask=None,
 ):
+    """
+    Resample a simulated image to the pixel size of a reference image.
+
+    The simulated image is interpolated to the reference pixel size, then
+    both images are zero-padded, centred, to a common shape (see
+    resize_images_interpolation). Masks, if both are given, are resampled
+    the same way (nearest neighbour) and combined.
+
+    Parameters
+    ----------
+    reference_image, simulated_image : numpy.ndarray
+        2-D images.
+    reference_image_pixelsize_nm, simulated_image_pixelsize_nm : float
+        Pixel sizes in nm. Both are required (ValueError otherwise).
+    reference_image_mask, simulated_image_mask : numpy.ndarray, optional
+        Boolean masks of the pixels to compare.
+
+    Returns
+    -------
+    reference_interpolated, simulated_image_interpolated : numpy.ndarray
+        Images on a common pixel grid.
+    union_mask : numpy.ndarray or None
+        Union of the resampled masks, or None if a mask is missing.
+    """
     if not reference_image_pixelsize_nm or not simulated_image_pixelsize_nm:
         raise ValueError(
             "Both 'reference_image_pixelsize_nm' and 'simulated_image_pixelsize_nm' must be "
@@ -38,7 +62,7 @@ def match_image_sizes(
                 img2=simulated_image_mask,
                 px_size_im1=reference_image_pixelsize_nm,
                 px_size_im2=simulated_image_pixelsize_nm,
-                interpolation_order=0,  # becauese they are masks
+                interpolation_order=0,  # because they are masks
             )
         )
         union_mask = np.logical_or(
@@ -58,6 +82,29 @@ def structural_similarity(
     simulated_image_pixelsize_nm=None,
     simulated_image_mask=None,
 ):
+    """
+    Structural similarity (SSIM) between a reference and a simulated image.
+
+    SSIM is computed on the 2-D images with local windows of up to 7x7
+    pixels and averaged over the masked pixels. The data range is taken
+    from both images.
+
+    Parameters
+    ----------
+    reference_image, simulated_image : numpy.ndarray
+        2-D images to compare.
+    reference_image_pixelsize_nm, simulated_image_pixelsize_nm : float
+        Pixel sizes in nm; the simulated image is resampled to the
+        reference pixel size first (see match_image_sizes).
+    reference_image_mask, simulated_image_mask : numpy.ndarray, optional
+        Boolean masks of the pixels to compare. The union of both masks is
+        used; without both masks, all pixels are used.
+
+    Returns
+    -------
+    float
+        Mean SSIM over the compared pixels (1 for identical images).
+    """
     reference_interpolated, simulated_image_interpolated, union_mask = (
         match_image_sizes(
             reference_image=reference_image,
@@ -68,13 +115,28 @@ def structural_similarity(
             simulated_image_mask=simulated_image_mask,
         )
     )
-    similarity = ssim(
-        reference_interpolated[union_mask],
-        simulated_image_interpolated[union_mask],
-        data_range=simulated_image_interpolated[union_mask].max()
-        - simulated_image_interpolated[union_mask].min(),
+    reference_interpolated = np.asarray(reference_interpolated, dtype=float)
+    simulated_image_interpolated = np.asarray(simulated_image_interpolated, dtype=float)
+    # SSIM is computed on the 2-D images (local windows of neighbouring
+    # pixels) and averaged over the masked pixels
+    data_range = max(reference_interpolated.max(), simulated_image_interpolated.max()) - min(
+        reference_interpolated.min(), simulated_image_interpolated.min()
     )
-    return similarity
+    if data_range == 0:
+        data_range = 1.0
+    win_size = min(7, *reference_interpolated.shape)
+    if win_size % 2 == 0:
+        win_size -= 1
+    _, ssim_map = ssim(
+        reference_interpolated,
+        simulated_image_interpolated,
+        data_range=data_range,
+        win_size=win_size,
+        full=True,
+    )
+    if union_mask is None:
+        return float(ssim_map.mean())
+    return float(ssim_map[union_mask].mean())
 
 
 def pearson_correlation(
@@ -85,6 +147,25 @@ def pearson_correlation(
     simulated_image_pixelsize_nm=None,
     simulated_image_mask=None,
 ):
+    """
+    Pearson correlation between the pixels of a reference and a simulated image.
+
+    Parameters
+    ----------
+    reference_image, simulated_image : numpy.ndarray
+        2-D images to compare.
+    reference_image_pixelsize_nm, simulated_image_pixelsize_nm : float
+        Pixel sizes in nm; the simulated image is resampled to the
+        reference pixel size first (see match_image_sizes).
+    reference_image_mask, simulated_image_mask : numpy.ndarray, optional
+        Boolean masks of the pixels to compare. The union of both masks is
+        used; without both masks, all pixels are used.
+
+    Returns
+    -------
+    float
+        Pearson correlation coefficient of the compared pixels.
+    """
     reference_interpolated, simulated_image_interpolated, union_mask = (
         match_image_sizes(
             reference_image=reference_image,
@@ -95,6 +176,8 @@ def pearson_correlation(
             simulated_image_mask=simulated_image_mask,
         )
     )
+    if union_mask is None:
+        union_mask = np.ones(np.shape(reference_interpolated), dtype=bool)
     pearson_correlation, pval = pearsonr(
         reference_interpolated[union_mask].flatten(),
         simulated_image_interpolated[union_mask].flatten(),
@@ -116,7 +199,12 @@ def img_compare(
     **kwargs,
 ):
     """
-    Compare two images using specified similarity metrics.
+    Compare two images using specified similarity metrics (legacy).
+
+    Sweeps use the metric functions (structural_similarity,
+    pearson_correlation) instead. As written, this function only works with
+    force_match=True and both masks given (the union mask is needed by
+    every metric).
 
     Parameters
     ----------
@@ -125,13 +213,20 @@ def img_compare(
     query : numpy.ndarray
         Image to compare against the reference.
     metric : list of str, optional
-        List of metrics to use for comparison. Supported: "ssim", "pearson". Default is ["ssim"].
+        Names of the metrics: "ssim", "pearson" or a key of custom_metrics.
+        Default is ["ssim"].
     force_match : bool, optional
         If True, resize images to match pixel sizes before comparison. Default is False.
     zoom_in : float, optional
         Zoom factor for cropping the images before comparison. Default is 0.
+    ref_mask, query_mask : numpy.ndarray, optional
+        Masks of the pixels to compare; their union is used.
+    custom_metrics : dict, optional
+        {name: function} of additional metrics. A metric that does not
+        return a float is recorded as None.
     **kwargs
-        Additional keyword arguments, e.g., 'ref_pixelsize', 'modality_pixelsize'.
+        'ref_pixelsize' and 'modality_pixelsize' (used with force_match),
+        also passed to the custom metrics.
 
     Returns
     -------
@@ -141,6 +236,8 @@ def img_compare(
         (Possibly resized) reference image.
     query : numpy.ndarray
         (Possibly resized) query image.
+    masks_used : dict
+        reference_mask, query_mask and union_mask (empty without masks).
     """
     reference_image = ref.copy()
     query_image = query.copy()
@@ -166,7 +263,7 @@ def img_compare(
                         px_size_im1=kwargs["ref_pixelsize"],
                         px_size_im2=kwargs["modality_pixelsize"],
                         zoom_in=zoom_in,
-                        interpolation_order=0,  # becauese they are masks
+                        interpolation_order=0,  # because they are masks
                     )
                 )
                 union_mask = np.logical_or(
@@ -214,7 +311,7 @@ def img_compare(
 
 def _padding(img1, img2, zoom_in=0, **kwargs):
     """
-    Pad two images with zeros so they have the same shape, centering the originals.
+    Pad two images with zeros so they have the same shape, centring the originals.
 
     Parameters
     ----------
@@ -275,6 +372,9 @@ def resize_images_interpolation(
     """
     Resize and interpolate images to match pixel sizes, then pad as needed.
 
+    img2 is interpolated to the pixel size of img1 (zoom factor
+    px_size_im2 / px_size_im1); img1 is not resampled.
+
     Parameters
     ----------
     img1 : numpy.ndarray
@@ -304,14 +404,16 @@ def resize_images_interpolation(
 
 def zoom_img(img, zoom_in=0, **kwargs):
     """
-    Crop the center of the image by a zoom factor.
+    Crop the centre of the image by a zoom factor.
 
     Parameters
     ----------
     img : numpy.ndarray
         Image to crop.
     zoom_in : float, optional
-        Fraction of the image to crop from each side. Default is 0.
+        Fraction of the image side removed in total (half from each side).
+        Values below 0 or of 0.9 and above are treated as 0 (no crop).
+        Default is 0.
     **kwargs
         Additional keyword arguments.
 
@@ -371,13 +473,16 @@ def local_maxima_positions(
     Parameters
     ----------
     img : numpy.ndarray
-        Input image.
+        Input image. With more than two dimensions, the mean over the last
+        axis is used.
     min_distance : int, optional
         Minimum number of pixels separating peaks. Default is 1.
     threshold : float, optional
-        Minimum intensity of peaks. Default is None.
+        Minimum intensity of peaks (after preprocessing). Default is None.
+    background, sigma : optional
+        Passed to image_preprocess.
     **kwargs
-        Additional keyword arguments for preprocessing.
+        Passed to skimage.feature.peak_local_max.
 
     Returns
     -------
@@ -407,14 +512,19 @@ def pixel_positions_to_relative(
     indices : list or numpy.ndarray
         List of pixel indices.
     image_sizes : tuple or list
-        Size of the image (height, width).
+        Size of the image, in the units of pixelsize; positions are
+        index * pixelsize / image_sizes.
     pixelsize : float
         Size of a pixel.
+    elevation_img : numpy.ndarray or None
+        Image giving the z value at each pixel. If None, z = 0.
+    normalise_elevation : bool, optional
+        Divide elevation_img by its maximum first. Default True.
 
     Returns
     -------
     xyz_relative : list of numpy.ndarray
-        List of relative positions (x, y, z=0).
+        List of relative positions (x, y, z).
     """
     image_relative_positions = [
         (np.array(p) * pixelsize) / image_sizes for p in indices
@@ -461,9 +571,10 @@ def get_circles(
     Parameters
     ----------
     img : numpy.ndarray
-        Input image.
+        Input image. It is shifted to non-negative values and converted to
+        8 bits first.
     blur_px : int, optional
-        Size of the blur kernel. Default is 1.
+        Size of the box blur kernel (0 for no blur). Default is 1.
     dp : float, optional
         Inverse ratio of the accumulator resolution to the image resolution. Default is 0.1.
     minDist : int, optional
@@ -484,8 +595,8 @@ def get_circles(
     circles : numpy.ndarray or None
         Detected circles.
     gray_blurred : numpy.ndarray
-        Blurred grayscale image used for detection.
-    cirlce_params : dict
+        Blurred 8-bit image used for detection.
+    circle_params : dict
         Parameters used for circle detection.
     """
     gray_blurred = img
