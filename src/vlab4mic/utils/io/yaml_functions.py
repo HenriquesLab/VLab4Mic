@@ -6,7 +6,7 @@ import numpy as np
 
 def load_yaml(yaml_file: str):
     """
-    Returns the associated dictionary from a yaml
+    Load a YAML file and return its content (usually a dictionary).
     """
     with open(yaml_file, "r") as f:
         config_dictionary = yaml.safe_load(f)
@@ -15,7 +15,7 @@ def load_yaml(yaml_file: str):
 
 def save_yaml(data=None, name="NONAME", output_directory=None):
     """
-    Saves a dictionary to a yaml file
+    Save data to "<name>.yml" in output_directory.
     """
     file_name = name + ".yml"
     file_path = os.path.join(output_directory, file_name)

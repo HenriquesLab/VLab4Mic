@@ -49,7 +49,7 @@ class LabeledInstance:
         self.structural_integrity_target_normals = None
         self.fluo2labels = []
         self.status = dict(source=False, labels=False)
-        # attributes for sequencial labelling
+        # attributes for sequential labelling
         self.sequential_labelling = False
         self.primary = {}
         self.primary["targets"] = {}
@@ -113,22 +113,30 @@ class LabeledInstance:
         **kwargs,
     ):
         """
-        Set the ideal label locations and information for label targeting.
+        Set the target sites (source) that labels will bind to.
+
+        If scale differs from the instance scale (params["scale"], default
+        1e-10 m), coordinates, normals, reference point and axis are
+        converted to the instance scale in place (the input arrays are
+        modified). The radial hindrance is set to the largest distance
+        between the reference point and any target site.
 
         Parameters
         ----------
         targets : dict
-            Dictionary with target locations per label entity.
+            Per target name, a dict with "coordinates" (Nx3) and "normals"
+            (Nx3 or None).
         reference_point : numpy.ndarray
             Reference point shared by all targets.
         scale : float
-            Scale of the coordinates.
+            Scale of the input coordinates, in metres.
         axis : dict, optional
-            Axis definition with 'pivot' and 'direction'.
+            Axis definition with 'pivot' and 'direction'. Default is pivot
+            [0, 0, 0], direction [0, 0, 1].
         info : str, optional
-            Additional information string.
+            Additional information string. Default is "NA".
         **kwargs
-            Additional keyword arguments.
+            Ignored.
         """
         if scale != self.params["scale"]:
             scaling_factor = scale / self.params["scale"]
@@ -175,6 +183,10 @@ class LabeledInstance:
         """
         Load label definitions from a YAML file and add them to the instance.
 
+        Each entry of the file's "labels" list needs "fluorophore",
+        "label_name" and "labeling_efficiency", and optionally "coordinates"
+        (probe coordinates; without them the label is direct).
+
         Parameters
         ----------
         label_yaml : str
@@ -212,28 +224,38 @@ class LabeledInstance:
         **kwargs,
     ):
         """
-        Add a label to the instance.
+        Add a label (probe) to the instance.
+
+        A label with probe coordinates is indirect; without them (None) it
+        is direct. For an indirect label the radial hindrance grows by twice
+        the largest extent of the probe.
 
         Parameters
         ----------
         targets : dict
-            Dictionary with fluorophore names as keys and emitter coordinates as values.
+            One entry: fluorophore name as key, and as value the probe
+            coordinates (first two rows: pivot and a point on the probe
+            axis, then the emitter sites) or None for direct labelling.
         scale : float, optional
-            Scale of the label. Default is 1e-9.
+            Scale of the label coordinates, in metres. Default is 1e-10.
         axis : dict, optional
-            Axis definition for the label.
+            Axis definition for the label. Default is pivot [0, 0, 0],
+            direction [0, 0, 1]; None entries are filled with these.
         label_name : str, optional
-            Name of the label.
+            Name of the label; must match the target name it labels.
+            Default is "NA".
         labelling_efficiency : float, optional
-            Labelling efficiency. Default is 1.0.
+            Probability that a probe binds each epitope. Default is 1.0.
         minimal_distance : float, optional
-            Minimal distance between emitters. Default is 0.0.
+            Minimum distance between bound epitopes (steric hindrance), in
+            the label scale. Default is 0.0 (no hindrance).
         secondary : bool, optional
-            If True, label is secondary. Default is False.
+            If True, the label is a secondary probe that binds the primary
+            probes. Default is False.
         info : str, optional
-            Additional information.
+            Not used. Default is "NA".
         **kwargs
-            Additional keyword arguments.
+            Stored in the label parameters (e.g. binding, conjugation_sites).
         """
         # Set default axis if None is provided or if axis has None values
         if axis is None:
@@ -343,11 +365,26 @@ class LabeledInstance:
     # methods to generate a labelled instance from a target
     def _label_source_target(self, target_name):
         """
-        Given a label name, it will consider the type of labeling
-        and will create an instance of emitter locations following the source
-        and the label characteristics
+        Create one labelling realisation for a target of the source.
 
-        Method inteded to be called for each of the targets in the Source
+        Targets without normals are labelled directly. If structural
+        integrity is set, a subset of the target sites is removed first.
+        Labelling then follows create_instance_label: a Bernoulli trial
+        per epitope with the labelling efficiency, a steric check in random
+        order against probes already placed, and, for indirect labels,
+        probe tilt and wobble.
+
+        Parameters
+        ----------
+        target_name : str
+            Target name; the label with the same name is used.
+
+        Returns
+        -------
+        tuple
+            (emitter coordinates, probe vectors or None, fluorophore name,
+            plotting parameters, target sites kept after structural
+            integrity or None, number of bound epitopes).
         """
         # The target name should correspond to the label name
         # print(f"Generating instance for label {target_name}")
@@ -390,7 +427,7 @@ class LabeledInstance:
                     "Target will no be considered"
                 )
             # generate the emitters positions
-            # create_instance_label is capable of cosidering direct and indirect labelling
+            # create_instance_label is capable of considering direct and indirect labelling
             # Once created, define the instance
         else:
             n_epitopes = 0
@@ -404,6 +441,16 @@ class LabeledInstance:
         )
 
     def _generate_instance_constructor(self):
+        """
+        Label every target and collect the results for add_emitters_n_refpoint.
+
+        Returns
+        -------
+        dict
+            Emitters and probe vectors per target, reference point, scale,
+            axis, fluorophore and plotting parameters per target, and
+            n_epitopes (bound epitopes of the last target labelled).
+        """
         targets_labeled_instance = {}
         targets_labeled_instance_vectors = {}
         label_fluorophore = {}
@@ -495,7 +542,12 @@ class LabeledInstance:
 
     def generate_instance(self):
         """
-        Generate the instance by constructing emitters and reference points based on loaded source and label information.
+        Generate a new labelling realisation of the instance.
+
+        Each call relabels the source from scratch (new random draws). With
+        sequential labelling, primary probes are placed first and the
+        secondary probes are then placed on them. Prints a message and does
+        nothing if the source or labels are missing.
         """
         if self.sequential_labelling:
             print("Sequential_labelling")
@@ -520,20 +572,30 @@ class LabeledInstance:
         minsamples=1,
     ):
         """
-        Specify parameters for adding structural_integrity to the instance.
+        Set the structural integrity of the instance and relabel it.
+
+        Target sites are grouped into subunits, and subunits are removed
+        until about (1 - integrity) of the sites are gone (see
+        xmersubset_byclustering). Distances are in the instance coordinate
+        units (Å at the default scale).
 
         Parameters
         ----------
-        deg_dissasembly : float, optional
-            Degree of disassembly. Default is 0.5.
+        integrity : float, optional
+            Fraction of the structure kept, between 0 and 1. 1 (or a value
+            outside [0, 1]) disables structural integrity. Default is 1.
         xmer_neigh_distance : float, optional
-            Neighbour distance for clustering. Default is 100.
-        fracture : float, optional
-            Fracture parameter. Default is -24.
+            Distance within which subunits are neighbours during removal,
+            also used as the distance that keeps the remaining subunits
+            connected. Default is 100.
+        fracture : int, optional
+            Index of the subunit where removal starts; -24 picks one at
+            random on each trial. Default is -24.
         eps1 : float, optional
-            Clustering parameter. Default is 20.
+            DBSCAN distance that groups target sites into subunits.
+            Default is 20.
         minsamples : int, optional
-            Minimum samples for clustering. Default is 1.
+            DBSCAN min_samples for both clusterings. Default is 1.
         """
         if integrity <= 1 and integrity >= 0:
             deg_dissasembly = 1 - integrity
@@ -559,14 +621,17 @@ class LabeledInstance:
 
     def _model_structural_integrity(self, target_normals_dictionary):
         """
-        target_normals_dictionary: dictionary with keys: "coordinates"
-        and "normals".
-        valye of key Normals can be none.
-        Returns:
-            target_nomral_subset (dict):
-                coordinates: numpy array of epitope coordinates
-                normals: numpy array of unit vector to define nomral
-                    from its corresponding epitope
+        Keep the subset of target sites left after structural integrity.
+
+        Parameters
+        ----------
+        target_normals_dictionary : dict
+            "coordinates" (Nx3) and "normals" (Nx3 or None).
+
+        Returns
+        -------
+        dict
+            "coordinates" and "normals" (or None) of the sites kept.
         """
         # print(f"input for _model_structural_integrity: {target_normals_dictionary}")
         target_sites = target_normals_dictionary["coordinates"]
@@ -631,8 +696,10 @@ class LabeledInstance:
             Mapping from label to fluorophore.
         plotting_params : dict
             Plotting parameters for each label.
+        n_epitopes : int, optional
+            Number of bound epitopes, stored as current_n_epitopes.
         **kwargs
-            Additional keyword arguments.
+            Ignored.
         """
         self.labelnames = list(emitters_dictionary.keys())
         self._add_emitters(
@@ -670,12 +737,22 @@ class LabeledInstance:
 
     def reorient_axis_euler(self, phi=0, theta=0, psi=0, order = "zyx", reset_orientation=False, **kwargs):
         """
-        Rotations are extrinsic.
+        Rotate the instance axis by extrinsic Euler angles.
 
-        
-        theta: rotation around x axis in degrees
-        phi: rotation around z axis in degrees
-        psi: rotation around y axis in degrees
+        The axis direction is rotated by R.from_euler(order, [phi, theta,
+        psi]) and the emitters are then moved with transform_reorient_axis.
+        With the default order "zyx", phi is a rotation about z, theta
+        about y and psi about x, all in degrees.
+
+        Parameters
+        ----------
+        phi, theta, psi : float, optional
+            Angles in degrees, applied to the axes in order. Default is 0.
+        order : str, optional
+            Euler axis sequence for scipy. Default is "zyx".
+        reset_orientation : bool, optional
+            If True, only reset the axis to its original orientation (the
+            angles are ignored). Default is False.
         """
         combined_R = R.from_euler(order, [phi,theta, psi], degrees=True)
         new_vector = combined_R.apply(self.axis["direction"])
@@ -683,10 +760,22 @@ class LabeledInstance:
     
     def reorient_axis_by_plane(self, xy=0, yz=0, xz=0, reset_orientation=False, sequential=False, **kwargs):
         """
-        Relative rotations from the current particle axis. 
-        Since we use euler rotations to find the new vector,
-        an xy-plane rotation does not equal a rotation aroun the axis when it points to the z direction
+        Rotate the current particle axis by angles given per plane.
 
+        Each angle is passed to reorient_axis_euler on its own: xy as phi
+        (about z), yz as theta (about y) and xz as psi (about x). Since the
+        axis is rotated, not the particle, an xy rotation does nothing when
+        the axis points along z.
+
+        Parameters
+        ----------
+        xy, yz, xz : float, optional
+            Angles in degrees. Default is 0.
+        reset_orientation : bool, optional
+            Passed to reorient_axis_euler. Default is False.
+        sequential : bool, optional
+            If True, apply yz, then xz, then xy. Otherwise only the first
+            non-zero of yz, xz, xy is applied. Default is False.
         """
         if sequential:
             self.reorient_axis_euler(theta=yz, reset_orientation=reset_orientation)
@@ -702,17 +791,25 @@ class LabeledInstance:
 
 
     def reset_axis_orientation(self):
+        """Reorient the instance back to the axis direction set by load_source."""
         self.transform_reorient_axis(neworientation=self.axis_reset["direction"])
         
 
     def transform_reorient_axis(self, neworientation: np.array, reset_orientation=False):
         """
-        Reorient the instance to a new orientation.
+        Reorient the instance so that its axis points along neworientation.
+
+        Emitters are rotated about the reference point by the rotation that
+        takes the current axis direction to neworientation; source target
+        sites are not rotated. A zero vector leaves the instance unchanged.
 
         Parameters
         ----------
         neworientation : numpy.ndarray
-            New orientation vector.
+            New axis direction.
+        reset_orientation : bool, optional
+            If True, reset to the original axis direction instead
+            (neworientation is ignored). Default is False.
         """
         if reset_orientation:
             self.reset_axis_orientation()
@@ -750,6 +847,14 @@ class LabeledInstance:
                     self.axis["direction"] = nori
 
     def transform_rotate_around_axis(self, degree: float = 0.0):
+        """
+        Rotate emitters and source target sites about the instance axis.
+
+        Parameters
+        ----------
+        degree : float, optional
+            Rotation angle in degrees. Default is 0.
+        """
         theta_radians = degree * (math.pi / 180)
 
 
@@ -771,12 +876,15 @@ class LabeledInstance:
 
     def transform_translate(self, newcenter):
         """
-        Translate the instance to a new center.
+        Translate the instance so that its reference point is at newcenter.
+
+        Emitters, source target sites, reference point and axis pivot are
+        moved.
 
         Parameters
         ----------
         newcenter : numpy.ndarray
-            New center coordinates.
+            New centre coordinates.
         """
         nref = copy.copy(newcenter)
         # move labels
@@ -804,6 +912,7 @@ class LabeledInstance:
         self.axis["pivot"] = nref
 
     def get_info(self):
+        """Print the number and names of the emitter types."""
         print(
             f"instance has {len(self.emitters.keys())} "
             f"types of emitters with names {list(self.emitters.keys())}"
@@ -821,6 +930,18 @@ class LabeledInstance:
         return self.params["scale"]
 
     def scale_coordinates_system(self, new_scale: float):
+        """
+        Convert all coordinates and distances of the instance to new_scale.
+
+        Rescales reference point, axis pivot, radial hindrance, emitters,
+        source targets, probe (primary and secondary) coordinates and
+        distances, and structural integrity distances.
+
+        Parameters
+        ----------
+        new_scale : float
+            New scale, in metres (e.g. 1e-9 for nm).
+        """
         scaling_factor = self.params["scale"] / new_scale
         # scaling_factor_source = self.source["scale"] / new_scale
         # scale object data
@@ -944,7 +1065,7 @@ class LabeledInstance:
         Returns
         -------
         numpy.ndarray or None
-            Emitter coordinates or None if not found.
+            Emitter coordinates, or None if there are none.
         """
         if self.emitters[targetname] is None:
             return None
@@ -1005,16 +1126,16 @@ class LabeledInstance:
         **kwargs,
     ):
         """
-        Visualize the probe structure in 3D.
+        Visualise a probe in 3D, centred on the mean of its coordinates.
 
         Parameters
         ----------
         probe_name : str, optional
-            Name of the probe to visualize.
+            Name of the probe to visualise. Default is the first label.
         axesoff : bool, optional
             If True, hide axes. Default is False.
         return_plot : bool, optional
-            If True, return the matplotlib axis object. Default is False.
+            Ignored: the axis is returned only if axis_object is given.
         view_init : list of int, optional
             Initial view angles [elev, azim, roll]. Default is [30, 0, 0].
         xlims : list, optional
@@ -1022,14 +1143,33 @@ class LabeledInstance:
         ylims : list, optional
             Y-axis limits. Default is [-100, 100].
         zlims : list, optional
-            Z-axis limits. Default is None.
+            Z-axis limits. Default is None (from the axis and emitters).
+        central_axis : bool, optional
+            If True, draw the probe axis. Default is True.
+        with_structural_atoms : bool, optional
+            If True, also plot a fraction (atoms_fraction) of the probe
+            atoms. Default is False.
+        emitter_plotsize, emitter_plotcolour, emitter_plotalpha : optional
+            Marker style of the emitters.
+        atoms_fraction, atoms_plotsize, atoms_plotalpha : optional
+            Fraction and marker style of the structural atoms.
+        use_dol : bool, optional
+            If True and the probe has a DoL, show only the fluorophores of
+            one draw: a Poisson number with mean DoL. Default is False.
+        exact_dol : list of int, optional
+            With use_dol, indices of the conjugation sites to show instead
+            of a random draw.
+        axis_object : matplotlib 3D axis, optional
+            Axis to plot on. If None, a new figure is shown.
+        random_seed : int, optional
+            Seed for the DoL draw.
         **kwargs
-            Additional keyword arguments.
+            Ignored.
 
         Returns
         -------
-        matplotlib.axes._subplots.Axes3DSubplot or None
-            The axis if return_plot is True, otherwise None.
+        matplotlib 3D axis or None
+            The axis if axis_object is given, otherwise None.
         """
         if probe_name is None:
             probe_name = list(self.labels.keys())[0]
@@ -1154,12 +1294,12 @@ class LabeledInstance:
         zlim=None,
     ):
         """
-        Visualize the labelled instance in 3D.
+        Visualise the labelled instance in 3D.
 
         Parameters
         ----------
-        labelnames : str or list, optional
-            Label names to visualize. Default is "All".
+        labelnames : str, optional
+            Only "All" is supported. Default is "All".
         reference_point : bool, optional
             If True, show the reference point. Default is False.
         view_init : list of int, optional
@@ -1173,13 +1313,16 @@ class LabeledInstance:
         return_plot : bool, optional
             If True, return the matplotlib axis object. Default is False.
         source_size : int, optional
-            Size of source markers. Default is 1.
+            Size of source markers. Default is None (size 1).
         emitter_plotsize : int, optional
-            Size of emitter markers. Default is 1.
+            Size of emitter markers. Default is None (label setting).
+        xlim, ylim, zlim : list of 2 floats, optional
+            Axis limits. Default is the reference point plus or minus 0.6
+            times the radial hindrance.
 
         Returns
         -------
-        matplotlib.axes._subplots.Axes3DSubplot or None
+        matplotlib 3D axis or None
             The axis if return_plot is True, otherwise None.
         """
         if labelnames == "All":
@@ -1285,12 +1428,12 @@ class LabeledInstance:
         **kwargs,
     ):
         """
-        Generate a 3D axis plot for the labelled instance.
+        Plot the labelled instance on a given 3D axis.
 
         Parameters
         ----------
-        labelnames : str or list, optional
-            Label names to visualize. Default is "All".
+        labelnames : str, optional
+            Only "All" is supported. Default is "All".
         reference_point : bool, optional
             If True, show the reference point. Default is False.
         view_init : list of int, optional
@@ -1302,11 +1445,24 @@ class LabeledInstance:
         with_sources : bool, optional
             If True, show source coordinates. Default is False.
         source_plotsize : int, optional
-            Size of source markers. Default is 1.
-        axis_object : matplotlib.axes._subplots.Axes3DSubplot, optional
-            Axis object to plot on.
+            Size of source markers. Default is None (size 1).
+        axis_object : matplotlib 3D axis
+            Axis to plot on (required).
         emitter_plotsize : int, optional
-            Size of emitter markers. Default is 1.
+            Size of emitter markers. Default is None (label setting).
+        emitter_plotmarker, emitter_plotcolour : optional
+            Marker and colour of the emitters.
+        source_plotcolour, source_plotmarker, source_plotalpha : optional
+            Style of the source markers. If structural integrity was
+            applied, only the target sites kept are shown.
+        with_normals : bool, optional
+            With with_sources, also draw the source normals. Default is
+            False.
+        xlim, ylim, zlim : list of 2 floats, optional
+            Axis limits. Default is the reference point plus or minus 0.6
+            times the radial hindrance.
+        **kwargs
+            Passed to draw_nomral_segments.
         """
         if labelnames == "All":
             for labs in self.labelnames:
@@ -1434,6 +1590,8 @@ def create_particle(source_builder=None, label_params_list=None):
     """
     Create a LabeledInstance particle from a source builder and label parameters.
 
+    The particle is labelled once (generate_instance) before it is returned.
+
     Parameters
     ----------
     source_builder : dict, optional
@@ -1464,7 +1622,9 @@ def add_label_params_to_particle(particle: LabeledInstance, label_params):
     particle : LabeledInstance
         The particle to add label parameters to.
     label_params : list of dict
-        List of label parameter dictionaries.
+        List of label parameter dictionaries. A label whose target type is
+        "Primary" is loaded as a secondary probe and switches on sequential
+        labelling.
 
     Returns
     -------

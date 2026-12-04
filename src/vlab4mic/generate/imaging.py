@@ -189,22 +189,30 @@ class Imager:
         **kwargs,
     ):
         """
-        Import emitter field and adjust ROI and emitter coordinates accordingly.
+        Import an emitter field, rescaled to the imager scale.
+
+        Coordinates are multiplied by field_scale / ROI scale. The ROI is
+        resized to the field size, recentred laterally on the field
+        reference point, and the focus is set to its z.
 
         Parameters
         ----------
         field_emitters : dict
-            Dictionary of emitters by fluorophore.
+            Emitter coordinates (Nx3) by fluorophore.
         field_scale : float
-            Scale of the field.
+            Scale of the field coordinates, in metres.
         plotting_params : dict
-            Plotting parameters for emitters.
+            Plotting parameters for emitters, by fluorophore.
         reference_point : array-like
-            Reference point of the field.
+            Reference point (x, y, z) of the field. Required.
         field_sizes : array-like
-            Size of the field in each dimension.
+            Size of the field in each dimension. Required.
+        particle_positions : array-like
+            Particle positions, used for masks. Required.
+        particle_size : float, optional
+            Particle size. Default None (stored as 0).
         **kwargs
-            Additional keyword arguments.
+            Not used.
         """
         if field_scale == self.get_roi_params("scale"):
             print(
@@ -271,9 +279,9 @@ class Imager:
         photon_yield : int
             Number of photons emitted per second.
         emission : str
-            Emission type.
+            Emission type ("constant"; "blinking" is not available).
         blinking_rates : dict
-            Dictionary of blinking rate parameters.
+            Blinking parameters, passed to set_3state_blinking_params.
         **kwargs
             photobleaching_rate : float, optional
                 Photobleaching rate per frame (see
@@ -414,13 +422,18 @@ class Imager:
         detector : dict
             Detector parameters.
         emission : str, optional
-            Emission type. Default is "blinking".
+            Emission type. Default is "constant".
         modality : str, optional
             Name of the modality. Default is "modality1".
+        emitters : dict, optional
+            Localisation parameters, passed to _set_emitter_params
+            (lateral_precision, axial_precision, nlocalisations,
+            precision_model, rendering_kernel_nm, ...). Default None (no
+            localisations).
         prints : bool, optional
             If True, print debug information.
         **kwargs
-            Additional keyword arguments.
+            Not used.
         """
         self._create_modality(modality)
         self._set_modality_channels(modality, filters, prints=prints)
@@ -598,18 +611,25 @@ class Imager:
         lateral_precision : float, optional
             Lateral localisation precision of the acquisition (nm), used
             when rendering_kernel_nm is "precision".
+        record : dict, optional
+            If given, the resolved kernel and any default used are stored
+            in it.
 
         Returns
         -------
         float
             Standard deviation of the rendering kernel, in nm. With
-            rendering_kernel_nm "precision" (SMLM default) it is the lateral
-            localisation precision, as in the common practice of rendering
-            each localisation as a Gaussian of its uncertainty; 0 renders a
-            histogram of localisations.
+            rendering_kernel_nm "precision" (SMLM configuration default) it
+            is the lateral localisation precision, as in the common practice
+            of rendering each localisation as a Gaussian of its uncertainty;
+            0 renders a histogram of localisations. If rendering_kernel_nm is
+            not set, or is "precision" without a lateral precision, 0 is
+            used.
 
-            If record (dict) is given, the resolved kernel and any default
-            used are stored in it.
+        Raises
+        ------
+        ValueError
+            If rendering_kernel_nm is a string other than "precision".
         """
         kernel = self.modalities[modality]["emitters"].get("rendering_kernel_nm")
         if kernel is None:
@@ -643,12 +663,15 @@ class Imager:
 
         With precision_model "photon_limited", the lateral precision follows
         from the mean photons per localisation (fluorophore
-        photons_per_second times exp_time) through
+        photons_per_second times the emission time from
+        get_photon_exposure) through
         points_transforms.photon_limited_lateral_precision, using the
         modality's detection_psf_sigma_nm, camera_pixelsize_nm,
         background_photons (default 0) and excess_noise_factor (default 1).
         The axial precision is the lateral precision times
-        axial_precision_ratio (default 1).
+        axial_precision_ratio (default 1). With no photons (exp_time or
+        photon rate of 0), both precisions are None and a note is logged,
+        so no localisations are generated.
 
         Parameters
         ----------
@@ -657,7 +680,8 @@ class Imager:
         fluo : str
             Name of the fluorophore.
         exp_time : float
-            Exposure time per frame, in seconds.
+            Exposure time per frame (camera) or pixel dwell time
+            (scanning), in seconds.
         record : dict, optional
             If given, the parameters used are stored under "parameters",
             defaults taken for missing ones under "defaults_used", and
@@ -674,7 +698,7 @@ class Imager:
         ------
         ValueError
             If precision_model is unknown, or if the photon-limited model
-            gets no photons (exp_time or photon rate of 0).
+            lacks detection_psf_sigma_nm or camera_pixelsize_nm.
         """
         emitters = self.modalities[modality]["emitters"]
         model = emitters.get("precision_model")
@@ -817,7 +841,9 @@ class Imager:
         **kwargs,
     ):
         """
-        Set noise and image parameters.
+        Set detector parameters: pixel size, bit depth, noise model and
+        order (defaults from _gen_default_noise_model), and the image size
+        from the ROI. image_size is deprecated and ignored.
 
         scanning: if True, the modality is a point-scanning method and the
         exposure time is the pixel dwell time (see get_photon_exposure).
@@ -915,9 +941,11 @@ class Imager:
         self, shape=[24, 24, 24], std_devs=[1, 1, 1], prints=False, **kwargs
     ):
         """
-        Generate a eliptical 3D Gaussian PSF
-        Shape: in units of pixels
-        std_devs: list of standard deviations per dimension
+        Generate an elliptical 3D Gaussian PSF, normalised to sum 1.
+
+        shape: in voxels.
+        std_devs: standard deviation per dimension, in voxels.
+        Returns the PSF stack and the convolution type "3Dvolume".
         """
         if prints:
             print(
@@ -972,7 +1000,7 @@ class Imager:
         5. Adds detector noise if noise is True, except for channels where
            every fluorophore is rendered as localisations: such images are
            reconstructions, whose photon noise is in the localisation
-           precision.
+           precision. Bead images still get detector noise.
 
         The record of each fluorophore (see get_positions) stores whether
         the rendering Gaussian was applied ("rendering_filter_applied":
@@ -991,20 +1019,26 @@ class Imager:
         nbeads : int, optional
             Number of beads to simulate alongside the sample. Default is 0.
         save : bool, optional
-            Write the images and the emitter positions used to the writing
-            directory. Default is False.
+            Write to the writing directory the emitter (and localisation)
+            positions as ThunderSTORM-style CSV (see write_positions) and the
+            images as TIFF, per fluorophore before noise and per channel
+            after it. Default is False.
         noise : bool, optional
             Add detector noise. Default is False.
         exp_time : float, optional
-            Exposure time per frame, in seconds. Default is 0.001.
+            Exposure time per frame, in seconds; for point-scanning
+            modalities, the pixel dwell time (see get_photon_exposure).
+            Default is 0.001.
         masks : bool or str, optional
             If set, image the particle positions as a binary mask instead of
             the emitters, without noise. Default is False.
         **kwargs
             convolution_type : str, optional
                 Overrides the modality convolution type. "raw_volume" and
-                "raw_volume_activation" return the 3D volume before
-                projection.
+                "raw_volume_activation" return, per frame, the 3D volume
+                before projection (convolved, or only voxelised), keyed by
+                the convolution type instead of the channel, with None as
+                the noiseless output.
 
         Returns
         -------
@@ -1092,7 +1126,7 @@ class Imager:
 
                     else:
                         no_emitters = False
-                        # adjust the absolute XY positions to the ROI dimentions
+                        # adjust the absolute XY positions to the ROI dimensions
                         emitters[:, 0] = (
                             emitters[:, 0] - self.roi_params["ranges"][0][0]
                         )
@@ -1116,7 +1150,7 @@ class Imager:
                         positions_record["emitter_photons"] = np.asarray(
                             photons_frames
                         ).sum(axis=1)
-                        # check for parameters for localisaiton generation
+                        # check for parameters for localisation generation
                         loc_precision_xy_nm, loc_precision_z_nm = (
                             self.get_localisation_precision(
                                 modality, fluo, exp_time, record=positions_record
@@ -1403,8 +1437,8 @@ class Imager:
 
         Parameters
         ----------
-        modality : str, optional
-            Modality name.
+        modality : str
+            Modality name. Must be given (None is not resolved).
         channel : str, optional
             Channel. Default "ch0".
 
@@ -1537,6 +1571,20 @@ class Imager:
     def write_ground_truth_positions(
         self, emitters, header=None, notes="", no_emitters=False
     ):
+        """
+        Write emitter coordinates as comma-separated text lines.
+
+        Parameters
+        ----------
+        emitters : numpy.ndarray
+            Nx3 coordinates.
+        header : str, optional
+            First line of the file.
+        notes : str, optional
+            Filename suffix (see write_text).
+        no_emitters : bool, optional
+            If True, write only the header.
+        """
         # first, create the list of lines
         textlines = []
         # header = "x [nm],y [nm],z [nm]"
@@ -1563,9 +1611,12 @@ class Imager:
 
     def _add_fluorophore_signals(self, output_per_fluoname: dict):
         """
-        Dictionary has the fluorophores as keys, each fluorophore
-        will have the timeseries and can also have the stack of beads
-        if exists
+        Sum the images (and bead images, if any) of the fluorophores of a
+        channel.
+
+        output_per_fluoname maps each fluorophore to a dict with "images"
+        and "beads" (or None). Returns the summed images and beads (None if
+        the first fluorophore has no beads).
         """
         fluorophores = list(output_per_fluoname.keys())
         shp_ims = output_per_fluoname[fluorophores[0]]["images"].shape
@@ -1616,7 +1667,7 @@ class Imager:
             # includes the processes from collecting the photons, multiplying
             # and all possible source of noise
             # plus the ADU conversion factor
-        # Efectively is the digitalisation part and sets the saturation level
+        # Effectively is the digitalisation part and sets the saturation level
         stack = self._adjust_to_pixel_depth(modality, stack)
         return stack
 
@@ -1649,6 +1700,29 @@ class Imager:
         photons_per_bead,
         psf_projection_depth=1,
     ):
+        """
+        Generate frames (and bead frames) for a convolution type.
+
+        Parameters
+        ----------
+        convolution_type : str
+            "3Dvolume", "2Dlookup" or "2Dlookup_optim".
+        field_data, psf_data : dict
+            From _homogenise_scales4convolution_modality.
+        nbeads : int
+            Number of beads; none are simulated if below 1.
+        photons_per_bead : float
+            Photons per bead.
+        psf_projection_depth : int, optional
+            Slices summed around the focal slice ("3Dvolume"). Default 1.
+
+        Returns
+        -------
+        images : numpy.ndarray
+            Frames at the detector pixel size.
+        beads : numpy.ndarray or None
+            Bead frames, or None if nbeads < 1.
+        """
         if convolution_type == "2Dlookup":
             # generate convolutions plane by plane then collapse
             downsampled_images, upsampled_images = (
@@ -1749,7 +1823,7 @@ class Imager:
         roi_corners = [rangesT[0].tolist(), rangesT[1].tolist()]
         logical = [inCube(X, roi_corners) for X in points]
         emitters_in_ROI = points[logical, :]
-        # up to here the points are only the ones contined
+        # up to here the points are only the ones contained
         # in the ROI, but we still need to offset the coordinates
         return copy.copy(emitters_in_ROI)
 
@@ -1768,8 +1842,11 @@ class Imager:
         The emission model is the one stored for the modality, taken from
         the fluorophore configuration (emission type):
 
-        - "constant": each emitter emits a Poisson number of photons per
-          frame with mean photons_per_second (fluorophore) times exp_time.
+        - "constant" (or any type other than "blinking"): each emitter
+          emits a Poisson number of photons per frame with mean
+          photons_per_second (fluorophore) times the emission time from
+          get_photon_exposure (exp_time, or the dwell time times the PSF
+          footprint for scanning modalities).
           With a photobleaching_rate k (fluorophore), each emitter stops
           emitting after an exponentially distributed number of frames, so
           the signal decays as exp(-k frame).
@@ -1786,14 +1863,16 @@ class Imager:
         nframes : int
             Number of frames.
         exp_time : float, optional
-            Exposure time per frame, in seconds. Default is 1.
+            Exposure time per frame (camera) or pixel dwell time
+            (scanning), in seconds. Default is 1.
         **kwargs
             Not used.
 
         Returns
         -------
         photon_frames : numpy.ndarray
-            Array of photon counts per frame.
+            Photon counts, shape (n_emitters, nframes); a 1D array of
+            nframes zeros if n_emitters is 0.
         emission_notes : str
             Notes about the emission model used.
         """
@@ -1922,19 +2001,21 @@ class Imager:
         self, modality, emitters_in_channel, photons_frames, **kwargs
     ):
         """
-        Compiles all data necesary to carry on the generation of frames
-        considering the input coordinates
-        the calclated photons per frame
-        and the PSF of the input modality
-        and expresses all dimensions in the dimensions of the PSF
+        Collect the field and PSF data needed to generate frames, with all
+        lengths in the PSF scale.
 
-        For example, if the image generator scale is in micrometers
-        all the coordinates will be set to nanometers, which is the expected
-        scale for the pixelsize of the PSF
+        The emitter coordinates, detector pixel size and focus plane are
+        multiplied by ceil(ROI scale / PSF scale); e.g. with the ROI in
+        micrometres and the PSF in nanometres, by 1000.
 
-        Ideally, the resulting dictionary is passed to a custom convolution
-        function
-
+        Returns
+        -------
+        field_data : dict
+            field_scale, field_size (detector pixels), field_pixelsizeXY,
+            field_coordinates, field_zfocus and photons_frames.
+        psf_data : dict
+            psf_scale, psf_array, psf_zstep, psf_pixelsizeXY and
+            psf_focus_slice.
         """
         # check if scaling is needed
         psf_scale = self.modalities[modality]["psf"]["scale"]
@@ -2036,20 +2117,23 @@ class Imager:
         return_fig=False,
     ):
         """
-        Visualize the emitter field and ROI in 3D.
+        Visualise the emitters in 3D, with the focal plane over the ROI.
 
         Parameters
         ----------
         fluo_type : str, optional
-            Fluorophore type to display. Default is "all".
+            Not used; all fluorophores are shown. Default is "all".
         view_init : list of int, optional
             Initial view angles [elev, azim, roll]. Default is [30, 0, 0].
         initial_pos : bool, optional
-            If True, show initial positions. Default is True.
+            Not used. Default is True.
         reference_pt : bool, optional
             If True, show the reference point. Default is False.
         axesoff : bool, optional
             If True, hide axes. Default is False.
+        emitters_plotsize : float, optional
+            If given, overrides the plot size of every fluorophore (stored
+            in plotting_params). Default is None.
         return_fig : bool, optional
             If True, return the matplotlib figure. Default is False.
 

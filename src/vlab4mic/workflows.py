@@ -1,3 +1,10 @@
+"""Workflow functions that build a simulation step by step.
+
+Load a structure, label it to make a particle, place copies of the particle
+in a field (with an optional random seed per field), create the imager for
+the chosen modalities and generate the images.
+"""
+
 from .generate.molecular_structure import build_structure_cif
 from .utils.io.yaml_functions import load_yaml
 from .generate.molecular_structure import MolecularReplicates
@@ -24,24 +31,34 @@ from pathlib import Path
 
 def load_structure(structure_id: str = None, config_dir=None, structure_path=None, structure_format="CIF"):
     """
-    Initialise a BioPython object for the PDB/CIF ID and retrieve available information about specific labelling.
+    Build a structure object from a PDB/CIF ID or a local file, with its configuration.
 
-    This function requires your configuration directory to contain a structure configuration file (yaml).
-    It automatically downloads the CIF file of the structure if it does not exist locally.
+    If structure_path is given, the structure is read from that file and a
+    minimal configuration is returned. Otherwise the structure configuration
+    file ``<config_dir>/structures/<structure_id>.yaml`` is loaded (or
+    ``_template_.yaml`` if it does not exist) and the CIF file is downloaded
+    to the default structure directory if not already there.
 
     Parameters
     ----------
     structure_id : str, optional
         4-letter ID of structure.
     config_dir : str, optional
-        Absolute path for configuration files.
+        Path of the configuration directory. Required: if None, nothing is
+        loaded and None is returned.
+    structure_path : str, optional
+        Path of a local structure file. If given, the configuration files
+        and download are skipped.
+    structure_format : str, optional
+        Format of the local file in structure_path. Default is "CIF".
 
     Returns
     -------
-    structure : Molecularstructure
+    structure : MolecularReplicates
         The loaded structure object.
     structure_params : dict
-        Structure parameters loaded from configuration.
+        Structure parameters loaded from configuration. "labels" is set to
+        ["<None>"] if the configuration defines no labels.
     """
     if config_dir is not None:
         if structure_path is not None:
@@ -89,22 +106,34 @@ def probe_model(
     model, binding, conjugation_sites, config_dir, probe_name="probe", **kwargs
 ):
     """
-    Generate probe model and anchor points for a given structure and binding configuration.
+    Load the atomic model of a probe and compute its emitter sites, anchor and axis.
+
+    The anchor is the paratope site (mean of the paratope residues), moved
+    away from the structure reference point by binding["distance"]["to_target"].
 
     Parameters
     ----------
     model : dict
-        Model information dictionary.
+        Model information dictionary; model["ID"] is the structure ID.
     binding : dict
-        Binding configuration dictionary.
+        Binding configuration dictionary. binding["paratope"] (sequence of
+        the probe that binds the epitope) is required.
     conjugation_sites : dict
-        Conjugation site information.
+        Conjugation site information; conjugation_sites["target"] holds the
+        "type" and "value" used to generate the emitter sites.
     config_dir : str
         Path to configuration directory.
     probe_name : str, optional
         Name for the probe (default "probe").
     **kwargs
-        Additional keyword arguments, e.g., epitope.
+        Additional keyword arguments passed to gen_Targets, e.g. epitope
+        (a dict with "target" type and value, used to generate an epitope
+        site on the probe itself).
+
+    Raises
+    ------
+    ValueError
+        If binding["paratope"] is empty.
 
     Returns
     -------
@@ -117,7 +146,8 @@ def probe_model(
     direction_point : numpy.ndarray
         Direction point for the probe.
     probe_epitope : dict
-        Dictionary with epitope coordinates and normals.
+        Dictionary with keys "coordinates" (mean epitope site, or None if no
+        epitope was generated) and "normals" (always None).
     """
     anchor_point = None
     probe_epitope = dict(coordinates=None, normals=None)
@@ -198,14 +228,20 @@ def particle_from_structure(
     """
     Create a labelled particle from a structure and label definitions.
 
+    Each label is built and added to the structure. Probes with an atomic
+    model get their emitters, axis and atoms from probe_model. A
+    between_targets distance of "estimate" is replaced by the probe size
+    from estimate_probe_size.
+
     Parameters
     ----------
     structure : MolecularReplicates
         Object representing the parsed CIF structure.
     labels : list of dict
-        List of label dictionaries, each containing label ID and fluorophore ID.
+        Label configuration dictionaries, as accepted by construct_label.
     config_dir : str, optional
-        Path to configuration directory.
+        Path to configuration directory. Required: if None, nothing is
+        built and None is returned.
 
     Returns
     -------
@@ -324,17 +360,21 @@ def field_from_particle(
     """
     Create a particle field from an input particle object.
 
-    A minimal field is initialised; by default it defines a single particle at the middle of a square area of 1x1 micrometers.
-    If a field configuration file is provided, the initialised field is adjusted from this configuration file.
+    A minimal field is initialised with create_min_field; by default it
+    holds a single particle. Copies of the particle are then placed in the
+    field and the static field is built.
 
     Parameters
     ----------
     particle : LabeledInstance
         Particle object to place in the field.
-    field_config : dict or str, optional
-        Field configuration dictionary or file path.
+    field_config : dict, optional
+        Field parameters passed as keyword arguments to create_min_field.
+    random_seed : int, optional
+        Seed for the random placement, orientation and rotation of the
+        particles in this field. Default is None (not seeded).
     **kwargs
-        Additional keyword arguments for field creation.
+        Additional keyword arguments passed to create_min_field.
 
     Returns
     -------
@@ -362,20 +402,28 @@ def create_imaging_system(
     """
     Create an imaging system object.
 
-    Reads the configuration files for the specified imaging modalities in modalities_id_list and initialises the imager object.
+    Imports the field into a new Imager, sets the parameters of each
+    fluorophore in the field and adds each modality in modalities_id_list,
+    from mod_params if given there, otherwise from its configuration file.
 
     Parameters
     ----------
     exported_field : dict, optional
         Output dictionary from the export_field method of the coordinate field.
-    modalities_id_list : list of str, optional
+        If None, a minimal field is used.
+    modalities_id_list : list of str
         List of modality IDs. The IDs must match the name of their configuration file.
     config_dir : str, optional
-        Path to configuration directory.
+        Path to configuration directory. Required: if None, nothing is
+        created and None is returned.
     mod_params : dict, optional
-        Dictionary of modality parameters.
+        Precompiled modality parameters, keyed by modality ID.
+    fluorophore_parameters : dict
+        Fluorophore parameters keyed by fluorophore ID, with "emission"
+        (photon_yield, type, optional photobleaching_rate) and
+        "blinking_rates". Required for every fluorophore in the field.
     **kwargs
-        Additional keyword arguments.
+        Unused.
 
     Returns
     -------
@@ -426,7 +474,7 @@ def create_imaging_system(
         
 
 
-# generate several modalities results
+# generate the images of several modalities
 def generate_multi_imaging_modalities(
     image_generator,
     experiment_name="multi_imaging_modalities",
@@ -447,21 +495,21 @@ def generate_multi_imaging_modalities(
     savingdir : str, optional
         Output directory for saving images.
     acquisition_param : dict, optional
-        Dictionary containing acquisition parameters for each modality.
+        Acquisition parameters keyed by modality name (see
+        format_modality_acquisition_params). A value of None uses the
+        defaults. If None, all modalities use the defaults.
     write : bool, optional
         If True, all output images will be written to savingdir.
     **kwargs
-        Additional keyword arguments.
+        Unused.
 
     Returns
     -------
     outputs : dict
-        Dictionary of image outputs per modality.
+        Image time series per modality.
+    outputs_noiseless : dict
+        Noiseless image time series per modality.
     """
-    # kwargs will contain as keys the names of the modalities,
-    # which shall correspond to the modality name
-    # in the yaml file. each modality will have specific parameters for aquisitions
-    # there must be a default imaging parameter for all, like 10 frames for each
     image_generator.set_experiment_name(experiment_name)
     outputs = dict()
     outputs_noiseless = dict()

@@ -230,16 +230,17 @@ def tilt_direction(direction, tilt_deg, rng=None):
 
 def add_wobble(pivot, direction, cone_angle_deg=30, length=1):
     """
-    Adds a random wobble to the given vector within a cone defined by cone_angle_deg,
-    with uniform distribution over the cone's surface area.
-    The wobble is relative to the pivot and the direction of the vector.
+    Adds a random wobble to the given vector within a cone of half-angle
+    cone_angle_deg about it, drawn uniformly over the solid angle of the
+    cone (the spherical cap), with a random azimuth. Uses the global numpy
+    random state.
 
     :param pivot: (np.array) The pivot point in 3D space
-    :param direction: (np.array) The unit vector representing the initial direction from the pivot.
-    :param cone_angle_deg: (float) The maximum angle of the cone (in degrees).
-    :param length: (float) The length of the translation vector to preserve after wobbling.
+    :param direction: (np.array) The initial direction from the pivot (need not be unit length).
+    :param cone_angle_deg: (float) The maximum angle from direction (in degrees). Default is 30.
+    :param length: (float) The length of the wobbled vector. Default is 1.
 
-    :return: (np.array) The new wobbling direction vector.
+    :return: (np.array) The end point pivot + length * (wobbled unit direction).
     """
     # Ensure direction is a unit vector
     direction = direction / np.linalg.norm(direction)
@@ -252,7 +253,7 @@ def add_wobble(pivot, direction, cone_angle_deg=30, length=1):
 
     # The cone defines a boundary for theta angles to choose from
     cos_theta_max = np.cos(cone_angle_rad)
-    # this max theta is the angle between the originall vector
+    # this max theta is the angle between the original vector
     # and the new one, which is to be place within a cone
     # then this max theta is actually a lower bound
     cos_theta = np.random.uniform(cos_theta_max, 1)

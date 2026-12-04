@@ -54,7 +54,7 @@ class MolecularStructureParser:
         self.assymetric_defined = None
         self.label_targets = dict()
         self.label_normals = None
-        # label_targets is a dictionary contining coordinates and parameters
+        # label_targets is a dictionary containing coordinates and parameters
         # for each labelling used. Keys are the name of the label
         self.plotting_params = dict()
         self.scale = 1e-10  # in meters
@@ -65,7 +65,8 @@ class MolecularStructureParser:
 
     def _clear_labels(self):
         """
-        Clear all label targets and normals, resetting plotting parameters except for assembly atoms.
+        Clear all label targets and normals, and the plotting parameters
+        except those of the assembly atoms.
         """
         #print("labels cleared")
         self.label_targets = dict()
@@ -81,7 +82,8 @@ class MolecularStructureParser:
         Parameters
         ----------
         dictionary : dict
-            Dictionary containing file path, ID, format, and optionally title.
+            Dictionary with "file" (path), "ID", "format" ("PDB" or
+            "CIF") and optionally "title".
         """
         print("Parsing structure. This might take a few seconds...")
         self.source_file = dictionary["file"]
@@ -113,7 +115,8 @@ class MolecularStructureParser:
     # BUILD STRUCTURE
     def build_structure(self):
         """
-        Build the structure by generating chains, assembly operations, and reference point.
+        Build the structure by generating chains, assembly operations, and
+        reference point (each only if not yet generated).
         """
         print(f"Building structure for: {self.id}: {self.identifier}...")
         if self.chains_dict is None:
@@ -126,6 +129,9 @@ class MolecularStructureParser:
     def generate_MMCIF_dictionary(self):
         """
         Generate a dictionary with all fields parsed from the CIF file.
+
+        Reuses the fields read by the structure parser when available, then
+        builds the protein names (see _gen_protein_names).
         """
         # generate the dictionary with all field parsed from CIF file,
         # reusing the one read by the structure parser when available
@@ -139,12 +145,12 @@ class MolecularStructureParser:
 
     def get_atoms_infile(self):
         """
-        Obtain all atom coordinates written in the PDB/CIF file.
+        Obtain all atom coordinates written in the PDB/CIF file (all models).
 
         Returns
         -------
         numpy.ndarray
-            Array of atom coordinates (N, 3).
+            Array of atom coordinates (N, 3), in Å.
         """
         coordinates = []
         for chains in self.struct:
@@ -159,6 +165,9 @@ class MolecularStructureParser:
     def generate_chains_sequences(self):
         """
         Construct a dictionary with chain IDs as keys and peptide sequences as values.
+
+        Sequences are the peptide fragments of each chain, joined (gaps
+        between fragments are not marked).
         """
         seq_chains_dict = {}
         for chains in self.struct:
@@ -174,7 +183,8 @@ class MolecularStructureParser:
     
     def _gen_protein_names(self):
         """
-        Generate a dictionary of protein names and associated chain/strand information.
+        Map each entity description (protein name) to its entity number
+        and strand (chain) IDs.
         """
         protein_name = dict()
         try:
@@ -201,7 +211,7 @@ class MolecularStructureParser:
         Returns
         -------
         list of str
-            List of protein names.
+            List of protein names (empty if none were parsed).
         """
         if self.protein_names is not None:
             if len(list(self.protein_names.keys())) > 0:
@@ -222,8 +232,8 @@ class MolecularStructureParser:
 
         Returns
         -------
-        str
-            Random substring.
+        str or None
+            Random substring, or None if string is not longer than size.
         """
         if len(string) > size:
             # numpy random state, so motif choice follows the experiment seed
@@ -243,11 +253,13 @@ class MolecularStructureParser:
             Length of the substring. Default is 5.
         position : str, optional
             Position to extract from ("random", "cterminal", "nterminal").
+            Default is "random". "cterminal" takes the size residues before
+            the last one (the last residue is excluded).
 
         Returns
         -------
-        str
-            Extracted substring.
+        str or None
+            Extracted substring, or None for an unknown position.
         """
         if position == "random":
             return self._random_substring(string, size)
@@ -262,16 +274,20 @@ class MolecularStructureParser:
         """
         Get a peptide motif from a specified chain and position.
 
+        Chain name and chain ID not given are drawn at random (numpy global
+        random state).
+
         Parameters
         ----------
         chain_name : str, optional
-            Name of the chain.
+            Protein name, as in list_protein_names.
         chain_id : str, optional
-            Chain ID.
+            Chain ID. Default is a random strand of chain_name.
         size : int, optional
             Length of the motif. Default is 5.
         position : str, optional
             Position in the chain ("cterminal", "nterminal", "random").
+            Default is "cterminal".
 
         Returns
         -------
@@ -294,6 +310,11 @@ class MolecularStructureParser:
     def generate_assemmbly_operations(self):
         """
         Parse the rotation/translation operations needed to construct a molecular assembly from an asymmetric unit.
+
+        Sets assembly_operations (operation ID to [rotation matrix,
+        translation vector]) and assymetric_defined (True if there is more
+        than one operation). PDB files and CIF files without operations are
+        used as written.
         """
         if self.format == "PDB":
             print("Assembly operations are only defined for CIF format files.")
@@ -358,6 +379,11 @@ class MolecularStructureParser:
     def generate_assembly_reference_point(self):
         """
         Generate a reference point for the whole structure by constructing a full assembly and averaging all atom coordinates.
+
+        Also sets the structure axis: from the assembly operations if the
+        assembly is built from them (see _central_axis_from_rotations),
+        otherwise [0, 0, 1]. If store_atoms_assembly is True, the assembly
+        atoms are kept in assembly_atoms.
         """
         # this function could use a small portion of the atoms defined only
         allatoms_defined = self.get_atoms_infile()  # Parse all atoms in file
@@ -440,6 +466,10 @@ class MolecularStructureParser:
         """
         Calculate the central axis orientation from the assembly operations.
 
+        The axis is the eigenvector with eigenvalue 1 of the product of the
+        rotation matrices of every operation but the first. If the
+        eigenvectors are complex, [0, 0, 1] is returned.
+
         Returns
         -------
         numpy.ndarray
@@ -505,7 +535,7 @@ class MolecularStructureParser:
         atomnames : list of str
             List of atom names.
         position : int
-            Position in the chain.
+            Residue number (author numbering in the file).
 
         Returns
         -------
@@ -550,7 +580,9 @@ class MolecularStructureParser:
         atoms : list of str
             List of atom names.
         position : int, optional
-            Position in the chain.
+            Residue number. Default is None (any position).
+        chains : list of str, optional
+            Chain IDs to search. Default is None (all chains).
 
         Returns
         -------
@@ -575,9 +607,9 @@ class MolecularStructureParser:
             atom_res_chain = self._get_site_specific(
                 list_of_chains, residues, atoms, position
             )
-        # atom_res_chain only considers a signle asymmetric unit
-        # if the CIF defines an assembly, the asymmetric partners
-        # or atom_res_chain are generated as well
+        # atom_res_chain only considers a single asymmetric unit
+        # if the CIF defines an assembly, the symmetry partners
+        # of atom_res_chain are generated as well
         if self.assymetric_defined:
             # print("Generating symmetry partners for atoms parsed")
             atom_res_chain_assembly = cif_builder.sym_transforms_numeric_only(
@@ -595,7 +627,7 @@ class MolecularStructureParser:
                              chains = None,
                              **kwargs):
         """
-        Generate target locations for labelling defined as direct labeling.
+        Generate target sites from atoms of given residues (one site per atom).
 
         Parameters
         ----------
@@ -606,9 +638,12 @@ class MolecularStructureParser:
         atoms : list of str, optional
             List of atom names.
         position : int, optional
-            Position in the chain.
+            Residue number. Default is None (any position).
+        chains : list of str, optional
+            Chain IDs to search. Default is None (all chains).
         **kwargs
-            Additional keyword arguments (e.g., fluorophore, labeling_efficiency).
+            Optional fluorophore and labeling_efficiency, stored with the
+            target.
         """
         try:
             fluorophore = kwargs["fluorophore"]
@@ -633,7 +668,7 @@ class MolecularStructureParser:
         )
         self.plotting_params[label_name] = label_plotting_params
 
-    # Parsing secuences
+    # Parsing sequences
 
     def gen_targets_by_sequence(self, target_name, sequence, **kwargs):
         """
@@ -652,7 +687,8 @@ class MolecularStructureParser:
         sequence : str
             Epitope sequence to search for (one-letter codes).
         **kwargs
-            Additional keyword arguments (e.g., fluorophore, labeling_efficiency, method).
+            Optional fluorophore and labeling_efficiency, stored with the
+            target, and method passed to summarize_epitope_atoms.
         """
         target_seq = sequence
         method = "average"
@@ -742,9 +778,11 @@ class MolecularStructureParser:
         target_type : str
             Type of target ("Atom_residue" or "Sequence").
         target_value : Any
-            Value for the target (e.g., atom/residue info or sequence).
+            For "Atom_residue", a dict of gen_targets_by_atoms arguments
+            (residues, atoms, position, chains); for "Sequence", the
+            sequence.
         **kwargs
-            Additional keyword arguments.
+            Ignored.
         """
         # call the generator depending on the target type
         if target_type == "Atom_residue":
@@ -784,8 +822,8 @@ class MolecularStructureParser:
 
         Returns
         -------
-        numpy.ndarray
-            Normals of the target.
+        numpy.ndarray or None
+            Normals of the target, or None if not assigned.
         """
         return self.label_targets[targetid]["normals"]
 
@@ -807,7 +845,7 @@ class MolecularStructureParser:
 
     def set_labefficiency(self, targetname: str, newefficiency: float):
         """
-        Set the labelling efficiency for a target.
+        Set the labelling efficiency stored with a target.
 
         Parameters
         ----------
@@ -837,12 +875,13 @@ class MolecularStructureParser:
         atoms_alpha = None,
     ):
         """
-        Visualize target labels and optionally assembly atoms and reference point.
+        Visualise target sites and optionally assembly atoms and reference point.
 
         Parameters
         ----------
         labelnames : str, optional
-            Name of the label to show. If None, show all.
+            If None (default), show all targets; any other value shows no
+            targets.
         with_assembly_atoms : bool, optional
             If True, show assembly atoms. Default is False.
         assembly_fraction : float, optional
@@ -859,11 +898,20 @@ class MolecularStructureParser:
             If True, show normals. Default is False.
         return_plot : bool, optional
             If True, return the matplotlib figure. Default is False.
+        axis_object : matplotlib 3D axis, optional
+            Axis to plot on; if given, it is returned.
+        target_size, target_plotcolour : optional
+            Marker size and colour of the targets (stored in
+            plotting_params).
+        atoms_size, atoms_alpha : optional
+            Marker size and alpha of the assembly atoms (stored in
+            plotting_params).
 
         Returns
         -------
-        matplotlib.figure.Figure or None
-            The figure if return_plot is True, otherwise None.
+        matplotlib 3D axis, matplotlib.figure.Figure or None
+            The axis if axis_object is given, else the figure if
+            return_plot is True, otherwise None.
         """
         if axis_object is not None:
             ax = axis_object
@@ -937,7 +985,7 @@ class MolecularStructureParser:
         self, assembly_fraction=0.01, view_init=[0, 0, 0], axesoff=True, return_plot=False, show_axis=False
     ):
         """
-        Visualize a fraction of the assembly atoms.
+        Visualise a fraction of the assembly atoms.
 
         Parameters
         ----------
@@ -947,11 +995,16 @@ class MolecularStructureParser:
             Initial view angles [elev, azim, roll]. Default is [0, 0, 0].
         axesoff : bool, optional
             If True, hide axes. Default is True.
+        return_plot : bool, optional
+            If True, return the figure instead of showing it. Default is
+            False.
+        show_axis : bool, optional
+            If True, draw the structure axis. Default is False.
 
         Returns
         -------
-        matplotlib.figure.Figure
-            The figure object.
+        matplotlib.figure.Figure or None
+            The figure if return_plot is True, otherwise None.
         """
         print(f"Showing {assembly_fraction*100}% of the total atoms")
         fig = plt.figure()
@@ -985,7 +1038,8 @@ class MolecularStructureParser:
         Parameters
         ----------
         write : bool, optional
-            If True, write the builder to a YAML file. Default is False.
+            If True, write the builder to instance_builder_<title>.yaml.
+            Default is False.
         savingdir : str, optional
             Directory to save the YAML file. If None, uses current working directory.
 
@@ -1020,7 +1074,8 @@ class MolecularReplicates(MolecularStructureParser):
         Parameters
         ----------
         pdbxinfo : dict
-            Dictionary with structure file, title, format, and ID.
+            Dictionary with "file", "title", "format" and "ID" (see
+            initialise_parsers).
         """
         MolecularStructureParser.__init__(self)
         self.initialise_parsers(pdbxinfo)
@@ -1031,7 +1086,8 @@ class MolecularReplicates(MolecularStructureParser):
 
     def add_label(self, labelobj: Label):
         """
-        Add a label to the molecular structure and generate its targets.
+        Add a label to the molecular structure and generate its targets
+        (named after the label).
 
         Parameters
         ----------
@@ -1063,6 +1119,8 @@ class MolecularReplicates(MolecularStructureParser):
             "global": the same vector, normals_params["normal_vector"],
                 for every site.
             "structure_axis": the structure axis direction for every site.
+
+        Normals are not changed for an unknown mode.
 
         Parameters
         ----------
@@ -1128,7 +1186,7 @@ def build_structure_cif(
     Parameters
     ----------
     cif_file : str
-        Absolute path of the CIF file.
+        Path of the PDB/CIF file.
     struct_title : str, optional
         Title of the structure.
     cif_id : str, optional
@@ -1139,7 +1197,7 @@ def build_structure_cif(
     Returns
     -------
     MolecularReplicates
-        Structure object with parsed atoms and information.
+        Structure object, built (see build_structure).
     """
     structure_dictionary = {
         "file": cif_file,

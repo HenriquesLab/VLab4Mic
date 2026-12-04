@@ -6,20 +6,37 @@ The project started as `supra_molecular_simulator`, was renamed to
 `supramolsim`, and later became `vlab4mic`. Older entries preserve that package
 history so releases can be traced back to the corresponding version bumps.
 
-## [Unreleased]
+## [1.1.0] - Unreleased
 
 Revision release. Model corrections and new analyses requested in the
-review of the manuscript.
+review of the manuscript. The version number moves from 0.1.1 to 1.1.0.
 
 ### Added
 - `run_replicates`: N independent realisations at fixed parameters, with
   images, emitter and localisation positions.
-- `vlab4mic.analysis.distinguishability`: accuracy and ROC AUC with
-  bootstrap intervals for telling two structures apart.
+- `vlab4mic.analysis.distinguishability`: structural distinguishability of
+  two structures as the cross-validated ROC AUC (and accuracy) of a
+  classifier, with bootstrap intervals, a permutation p-value and a null
+  control. Feature sets `shape`, `whitened`, `aspect_ratio` and
+  `brightness`; scoring from run_replicates results
+  (`distinguishability_from_replicates`), from a parameter sweep
+  (`feature_metrics` with `distinguishability_from_features`) or over a
+  sweep of two structures (`distinguishability_sweep`), with heatmap and
+  line plots.
 - `vlab4mic.analysis.particle_measures`: ring radius and width, corner
-  detection, apparent breaks, resolved sites.
+  detection, apparent breaks, resolved sites, filament width and image
+  thresholds.
 - `export_positions` and `utils.io.localisation_table`: emitter and
   localisation tables in ThunderSTORM-style CSV, with a parameter file.
+- Random particle position relative to the pixels (`position_jitter_nm`).
+- Parameter sweeps: orientation and probe-normal options
+  (`random_orientations`, `random_rotations`, `orientation_tilt_max`,
+  `structure_normal_orientation`), `position_jitter_nm`, custom metrics,
+  analysis without a reference image (`use_reference=False`), a virtual
+  sample positioned from an image (`image4vsample`), and a reference image
+  with an optional mask.
+- Notebook `VLab4Mic_distinguishability.ipynb`; the `notebooks` extra now
+  requires `vlab4micjupyter>=0.2.1`.
 - Probe tilt (`binding.tilt`, `probe_tilt_theta`), with the wobble applied
   about the tilted axis.
 - Photobleaching across frames for every imaging method
@@ -31,9 +48,9 @@ review of the manuscript.
 - Opt-in pixel dwell time for point-scanning modalities (`scanning`).
 - Optional EMCCD gain (`em_gain`).
 - `get_parameters` / `save_parameters`, and `vlab4mic.__version__`.
-- Article scripts for Fig. 1c, the clathrin distinguishability analysis,
-  nuclear pore labels, gaps, PCNA, HIV response curves and run times;
-  `generate_figures.py`.
+- Scripts for the article figures in `examples/article_figures`, and
+  `generate_figures.py` to run them.
+- Unit tests for every corrected model and new feature.
 
 ### Changed
 - Labelling: each epitope gets a labelling-efficiency trial before the
@@ -52,6 +69,10 @@ review of the manuscript.
 - SSIM is computed on 2-D images.
 - Sweep tuples `(start, stop, step)` include `stop` and work for every
   parameter.
+- Selecting a PSF from file raises an explicit error (not implemented)
+  instead of failing silently.
+- Structures are built faster (CIF files read once, vectorised symmetry
+  operations).
 
 ### Fixed
 - Structural integrity kept the removed patch when the remainder split.
@@ -63,6 +84,20 @@ review of the manuscript.
   sweep result.
 - Probe placement edge cases (antiparallel axis, DoL of 0, missing
   paratope) and several smaller bugs.
+- Structural integrity raises an error instead of returning an unlabelled
+  particle, and stops when its target cannot be reached.
+- Negative photon counts; `random_orientations` ignored in parameter
+  sweeps; saving sweep images of different sizes.
+
+## [0.1.1] - 2026-06-11
+
+### Changed
+- The random seed set on an experiment is passed to every downstream step
+  (labelling, degree of labelling, virtual sample), so simulations are
+  reproducible.
+- Removed misnamed modality templates in favour of the standard ones;
+  modalities are updated through a dedicated experiment method.
+- README: preprint and LabConstrictor desktop app.
 
 ## [0.1.0] - 2026-06-01
 

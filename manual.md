@@ -4,7 +4,7 @@ For full documentation, visit the website: https://vlab4mic.henriqueslab.org/
 
 ## What to expect from this manual
 
-This manual covers minimal steps required for running imaging simulations and parameteres sweeps with VLab4Mic, either by using our codeless notebooks or using it as a python package.
+This manual covers minimal steps required for running imaging simulations, parameter sweeps and distinguishability analyses with VLab4Mic, either by using our codeless notebooks or using it as a python package.
 
 ### Usage Options
 
@@ -28,6 +28,7 @@ The following table lists our notebooks tailored to use VLab4Mic in Google Colab
 | --- | --- | --- | --- |
 | **Main Interface** | Create virtual samples and simulate image acquisition with multiple imaging modalities | [![Jupyter Notebook](https://img.shields.io/badge/jupyter-blue.svg?style=flat&logo=jupyter&logoColor=white)](https://github.com/HenriquesLab/VLab4Mic/blob/main/notebooks/VLab4Mic_main.ipynb) | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://githubtocolab.com/HenriquesLab/VLab4Mic/blob/main/notebooks/VLab4Mic_main.ipynb) |
 | **Parameter Sweeps** | Generate and analyze simulations over parameter ranges for optimization | [![Jupyter Notebook](https://img.shields.io/badge/jupyter-blue.svg?style=flat&logo=jupyter&logoColor=white)](https://github.com/HenriquesLab/VLab4Mic/blob/main/notebooks/VLab4Mic_parameter_sweeps.ipynb) | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://githubtocolab.com/HenriquesLab/VLab4Mic/blob/main/notebooks/VLab4Mic_parameter_sweeps.ipynb) |
+| **Structural Distinguishability** | Score how well imaging methods tell two candidate structures apart, and sweep the parameters that matter | [![Jupyter Notebook](https://img.shields.io/badge/jupyter-blue.svg?style=flat&logo=jupyter&logoColor=white)](https://github.com/HenriquesLab/VLab4Mic/blob/main/notebooks/VLab4Mic_distinguishability.ipynb) | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://githubtocolab.com/HenriquesLab/VLab4Mic/blob/main/notebooks/VLab4Mic_distinguishability.ipynb) |
 
 ## Video Tutorials
 
@@ -58,16 +59,16 @@ The notebook should open once it finish uploading.
 
 To use a notebook locally, you need to install VLab4Mic. Here's summary of the steps to follow:
 
-- Install VLab4Mic in your local enviornment
+- Install VLab4Mic in your local environment
 - Download the python notebook
-- Open Jupyter Lab in your local enviornment
+- Open Jupyter Lab in your local environment
 - Locate and run your local copy of the notebook
 
 Follow the steps below to set up VLab4Mic and use Jupyter notebooks locally.
 
-> � **Python version:** VLab4Mic requires **Python 3.10 or later** (3.10, 3.11, 3.12, and 3.13 are tested and supported).
+> 🐍 **Python version:** VLab4Mic requires **Python 3.10 or later** (3.10, 3.11, 3.12, and 3.13 are tested and supported).
 
-> �💡 We recommend installing VLab4Mic in a dedicated virtual environment to avoid dependency conflicts. The examples below use Python's built-in `venv`; pyenv or Conda can also be used as alternatives.
+> 💡 We recommend installing VLab4Mic in a dedicated virtual environment to avoid dependency conflicts. The examples below use Python's built-in `venv`; pyenv or Conda can also be used as alternatives.
 
 ### Step 1️⃣: Create and Activate a Virtual Environment
 
@@ -147,18 +148,18 @@ Structure YAML templates are included with the package. Downloaded PDB/CIF files
 are cached at `~/.vlab4mic/structures` by default; set
 `VLAB4MIC_STRUCTURE_DIR` if you need a shared or custom cache directory.
 
-### Step 2️⃣: Start using VLab4Mic!
+### Step 3️⃣: Start using VLab4Mic!
 
 
 ### 🖥️ Option 1: Run python scripts from the command line
 
-You can run python scripts from the command line in your virtual envornment.
+You can run python scripts from the command line in your virtual environment.
 
 For detailed usage examples, see our [example scripts](https://github.com/HenriquesLab/VLab4Mic/tree/main/examples).
 
 Here, we exemplify the case of running a script named "vlab_script.py" located in the current directory.
 
-```python 
+```bash
 python vlab_script.py
 ```
 
@@ -174,7 +175,7 @@ image_outputs, image_noiseless_outputs, experiment = image_vsample()
 ```
 
 ### 🖥️ Option 2: Use VLab4Mic in an interactive python interpreter
-Start a python interpreter by runing "python" from the command line with your virtual environment.
+Start a python interpreter by running "python" from the command line with your virtual environment.
 
 Start using VLab4Mic through the interpreter, for instance:
 
@@ -193,6 +194,7 @@ help(image_vsample)
 This section of the tutorial describes VLab4Mic high-level functions to:
 - 🧬 **Create and simulate imaging of a virtual sample**
 - 🔬 **Set up and run parameter sweep**
+- 🔁 **Run repeated realisations, score distinguishability and export positions**
 
 The Table of Available Notebooks contains a notebook focused on each high-level method. The examples that follow describe VLab4Mic usage as a python package.
 
@@ -355,6 +357,10 @@ If a parameter is `None`, it will not be swept and will use default values.
 - particle_orientations
 - xy_orientations, xz_orientations, yz_orientations
 - rotation_angles
+- random_orientations, random_rotations
+- orientation_tilt_max
+- position_jitter_nm
+- structure_normal_orientation
 - minimal_distance
 - pixelsize_nm
 - lateral_resolution_nm
@@ -384,14 +390,16 @@ results[0]["images"]["SMLM"]["ch0"]           # image of realisation 0
 results[0]["positions"]["SMLM"]["ch0"]        # emitters and localisations
 ```
 
-Structural distinguishability is the accuracy with which two candidate structures can be told apart. It is computed from realisations of each structure with a cross-validated classifier and reported as accuracy and ROC AUC with bootstrap intervals (0.5: indistinguishable, 1: always told apart):
+Structural distinguishability is how well two candidate structures can be told apart under stated parameters. Each image is reduced to features, a classifier is evaluated by cross-validation, and the score is the ROC AUC (0.5: indistinguishable, 1: always told apart), with a bootstrap interval, a permutation p-value (`n_permutations`) and a null control (`null_auc`: two random halves of structure A, expected near 0.5). Features: `"shape"` (default, brightness independent), `"whitened"` (size, elongation and orientation invariant), `"aspect_ratio"`, `"brightness"`, or your own function:
 
 ```python
 from vlab4mic.analysis.distinguishability import distinguishability_from_replicates
 
-score = distinguishability_from_replicates(results_a, results_b, modality="SMLM")
-score["auc"], score["auc_interval"], score["accuracy"]
+score = distinguishability_from_replicates(results_a, results_b, modality="SMLM", n_permutations=200)
+score["auc"], score["auc_interval"], score["p_value"], score["null_auc"]
 ```
+
+To score a whole parameter sweep, compute the features of every image as sweep metrics (`feature_metrics`, passed as `custom_metrics` to `run_parameter_sweep`) and score the feature table with `distinguishability_from_features`; `distinguishability_sweep` runs both structures over a sweep in one call. The distinguishability notebook and `examples/article_figures/fig2_clathrin_distinguishability.py` show the full analysis.
 
 Measurements on single particles (ring radius and width, apparent breaks, detected corners, resolved sites) are in `vlab4mic.analysis.particle_measures`, e.g. `ring_measures(localisations)` or `sites_resolved(localisations, 3)`.
 
@@ -416,7 +424,7 @@ experiment.export_positions("/path/to/output")
 | **probe_template** | Name of a pre-set probe configuration file (filename) |
 | **probe_name** | Optional. Alternative name to identify this probe |
 | **labelling_efficiency** | Efficiency of probe labelling (probability of probe to bind a given epitope). Float, default 1.0 |
-| **probe_target_type** | Type of target: "Sequence", "Residue", or "Primary" |
+| **probe_target_type** | Type of target: "Sequence", "Atom_residue", or "Primary" |
 | **probe_target_value** | Specific value depending on the target type (e.g., sequence string, residue info, etc.) |
 | **probe_target_option** | Additional option for the probe target, used for secondary epitopes |
 | **probe_distance_to_epitope** | Distance from the probe paratope to the epitope, along the probe axis, in Å (structure units) |
@@ -429,6 +437,7 @@ experiment.export_positions("/path/to/output")
 | **probe_wobble_theta** | Maximum wobble angle in degrees: the probe axis is drawn uniformly within a cone of this half-angle around the (tilted) normal. Overrides the template value (`binding.wobble_range.theta`); 0 disables wobble |
 | **probe_tilt_theta** | Mean tilt in degrees between the probe axis and the surface normal, with a random azimuth; the wobble is applied about the tilted axis. Overrides the template value (`binding.tilt`, default 0) |
 | **probe_steric_hindrance** | Minimum distance between bound probes, in Å. Default ("estimate"): the largest dimension of the probe model. A probe is bound only if its epitope is at least this far from epitopes already carrying a probe; epitopes that fail the labelling-efficiency trial do not block others |
+| **structure_global_normal_orientation** | How the outward direction (normal) at each epitope is computed for probe placement: `"scaling"` (default, from the centre of the structure, for convex shapes) or `"local_plane"` (from a plane fitted to neighbouring epitopes, for flat or gently curved surfaces). In sweeps: `structure_normal_orientation` |
 | **peptide_motif** | Dictionary specifying motif extraction for probe target sequence |
 | **as_primary** | Whether to treat the probe as a primary linker (bool) |
 
@@ -436,9 +445,9 @@ experiment.export_positions("/path/to/output")
 
 | Parameter name | Description |
 | --- | --- | 
-| **structural_integrity** | Fraction of the particle rendered inaccessible to probes (float) |
-| **structural_integrity_small_cluster** | Maximum distance between epitopes for first grouping (in Å) |
-| **structural_integrity_large_cluster** | Minimum distance between epitopes for second grouping (in Å) |
+| **structural_integrity** | Fraction of the epitopes kept (float, 0–1; 1 is the complete structure). The rest is removed as whole subunits, in a connected region |
+| **structural_integrity_small_cluster** | Distance (Å) within which epitopes are grouped into one subunit. Must be smaller than the spacing between subunits |
+| **structural_integrity_large_cluster** | Distance (Å) between subunits within which they are neighbours: the removed region grows through neighbours, and what remains stays connected |
 
 ## 🧱 Virtual sample parameters
 
@@ -458,6 +467,7 @@ experiment.export_positions("/path/to/output")
 | **rotation_angles** | List of rotation angles to choose from |
 | **minimal_distance** | Minimal allowed distance between particles (float) |
 | **sample_inital_orientation** | Orientation [x, y, z] of the particle axis for every particle (also the base orientation for `orientation_tilt_max`) |
+| **position_jitter_nm** | Maximum random offset (nm) of every particle, drawn anew for every virtual sample: one value for x and y, or three for x, y and z. Places particles at random positions relative to the pixels |
 | **orientation_tilt_max** | Maximum tilt in degrees: each particle axis is drawn uniformly within this angle of `sample_inital_orientation` (default +z), e.g. a structure lying on the coverslip. Combine with `random_rotations` for a random in-plane rotation |
 | **random_seed** | Seed for reproducible simulations; every rebuild of the virtual sample is a new, reproducible realisation |
 
@@ -488,7 +498,7 @@ Detector noise is set per modality in its template: quantum efficiency (binomial
 
 ---
 
-# 5. 🗂️ Templates
+# 🗂️ Templates
 
 ## 🏗️ Structures
 
@@ -541,7 +551,7 @@ Probe templates set the wobble (`binding.wobble_range.theta`, degrees; 10 for th
 
 ## 🔬 Modalities
 
-| Modality name | Description | PSF shape X,Y,Z (nm) | Image pixelsize (nm) | Notes |
+| Modality name | Description | PSF s.d. X,Y,Z (nm) | Image pixelsize (nm) | Notes |
 | --- | --- | --- | --- | --- |
 | **Widefield** | Widefield microscope | 130,130,400 | 100 | |
 | **Confocal** | Confocal microscope | 100,100,300 | 70 | |

@@ -1,8 +1,9 @@
 """Measurements on single simulated particles.
 
 Used for the comparisons with published measurements: ring radius and
-width (nuclear pore), corner detection and apparent breaks (gaps), and the
-number of resolved labelled sites (PCNA).
+width (nuclear pore), corner detection and apparent breaks (gaps), the
+number of resolved labelled sites (PCNA), threshold-based object
+measurements, and the width and apparent breaks of filaments.
 """
 
 import numpy as np
@@ -464,8 +465,9 @@ def plot_ring_corners(result, axes=None, lim=None, point_colour=None):
 
     (a) input, fixed-radius circle and radial window (excluded in grey);
     (b) kept localisations centred and rotated by -phi_rot;
-    (c) kept localisations coloured by segment, segment edges, detected corners
-        (filled circle = occupied, light circle = empty; numbers = counts).
+    (c) kept localisations coloured by segment, segment edges, segments
+        (filled circle = at least one localisation, light circle = empty;
+        numbers = counts).
     With resolve_spots, spot centres are drawn in (b) and (c) (black cross =
     counted as a corner, grey cross = not counted).
 
@@ -628,7 +630,8 @@ def sites_resolved(points, n_sites, random_state=0):
     -------
     resolved : bool
     n_components : int
-        Number of components selected by BIC.
+        Number of components selected by BIC. (False, 0) if there are fewer
+        than 2 * n_sites localisations.
     """
     xy = np.asarray(points, dtype=float)[:, :2]
     if xy.shape[0] < 2 * n_sites:
@@ -722,13 +725,21 @@ def threshold_mask_and_measure(
     Create a binary mask from a 2D grey-value image using a selectable
     thresholding method, then label connected objects and measure each one.
 
+    Parameters are described by the comments in the signature; method,
+    method_kwargs and multiotsu_index are passed to compute_threshold.
+    Intensities are measured on the unsmoothed image.
+
     Returns
     -------
     mask : np.ndarray (bool)
     table : pd.DataFrame
-        One row per object. Metadata in ``table.attrs``:
-        ``method``, ``threshold`` (float, or None for local methods),
-        ``n_objects``, ``pixel_size``.
+        One row per object: skimage regionprops (centroid as centroid_y,
+        centroid_x), circularity, integrated_intensity and lengths and
+        area in physical units (*_physical). Metadata in ``table.attrs``:
+        ``method``, ``threshold`` (float after threshold_scale, or None for
+        local methods), ``n_objects``, ``pixel_size``.
+    work : np.ndarray
+        Image that was thresholded (smoothed if smooth_sigma > 0).
     """
     img = np.asarray(image, dtype=float)
     if img.ndim != 2:
@@ -836,7 +847,7 @@ def measure_filament_width(
     Parameters
     ----------
     image : 2D array
-        Grayscale image with a bright, roughly vertical filament near the centre column.
+        Grey-value image with a bright, roughly vertical filament near the centre column.
     pixel_size : float
         Physical size of a pixel. Widths are returned in these units.
     search_halfwidth : int or None
@@ -850,6 +861,12 @@ def measure_filament_width(
     min_snr : float
         Profiles whose (peak - background) / background_std is below this value
         are discarded (NaN).
+    mode : str
+        "single" (width of the brightest peak) or "total" (outermost
+        half-maximum crossings); see _fwhm_1d. Default "single".
+    min_sum : float
+        If the image sums to less than this, every value returned is None.
+        Default 0.001.
 
     Returns
     -------
@@ -951,7 +968,9 @@ def _fwhm_1d(profile, x, background_width, min_snr, mode="single"):
                    half-max crossing to the outermost right one. Several
                    peaks are treated as one structure.
 
-    Returns (width, center, background_subtracted_profile) or None if invalid.
+    Returns (width, center, background_subtracted_profile), or None if a
+    half-maximum crossing is missing, or (None, None, None) if there is no
+    peak above background or its SNR is below min_snr.
     """
     if mode not in ("single", "total"):
         raise ValueError("mode must be 'single' or 'total'")
@@ -1006,6 +1025,13 @@ def _fwhm_1d(profile, x, background_width, min_snr, mode="single"):
     return width, center, p
 
 def simple_width(image):
+    """
+    Total FWHM, in pixels, of the column sums of an image.
+
+    The image is summed along its rows (axis 0) and the width measured with
+    _fwhm_1d in mode "total" (background from 5 pixels at each end). Images
+    of at most 500 columns.
+    """
     profile_ = image.sum(axis=0)
     x = np.arange(0, 500, dtype=float)
     width, center, p = _fwhm_1d(profile_, x, 5, 0, mode="total")

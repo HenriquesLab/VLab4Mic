@@ -3,12 +3,13 @@ import numpy as np
 
 def elliptical_gaussian_3sigmas(shape, std_devs):
     """
-    Create a 3D elliptical Gaussian array.
+    Create a 3D elliptical Gaussian array, centred at shape[i] // 2 on
+    each axis and normalised to sum 1.
 
     Parameters:
     - shape: Tuple, shape of the array (x, y, z).
     - std_devs: Tuple, standard deviations along each axis (x, y, z), in
-      voxels. The array is normalised to sum 1.
+      voxels; std_devs[i] applies to axis i of shape.
 
     Returns:
     - ndarray: 3D NumPy array representing the elliptical Gaussian.

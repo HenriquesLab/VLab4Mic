@@ -39,8 +39,8 @@ class Label:
 
     def set_params(self, **kwargs):
         """
-        Method used to set the parameters using keyword arguments.
-        :param kwargs: same as self.params.keys()
+        Set label parameters using keyword arguments.
+        :param kwargs: parameter names and values (any key is accepted)
         """
         for key, value in kwargs.items():
             self.params[key] = value
@@ -84,34 +84,48 @@ class Label:
         self.epitope["site"] = site
 
     def set_axis(self, pivot: list, direction: list):
+        """Set the pivot and direction of the label axis."""
         self.params["axis"]["pivot"] = pivot
         self.params["axis"]["direction"] = direction
 
     def set_fluorophore(self, fluo_id):
+        """Set the fluorophore name of the label."""
         self.params["fluorophore"] = fluo_id
 
     def get_name(self):
+        """Return the label name."""
         return self.params["label_name"]
 
     def get_label_type(self):
+        """Return the label type."""
         return self.params["label_type"]
 
     def get_target_type(self):
+        """Return the target type (params["target"]["type"])."""
         return self.params["target"]["type"]
 
     def get_plotcolour(self):
+        """Return the plotting colour."""
         return self.params["plotcolour"]
 
     def get_fluorophore(self):
+        """Return the fluorophore name."""
         return self.params["fluorophore"]
 
     def get_efficiency(self):
+        """Return params["labeling_efficiency"] (default 1)."""
         return self.params["labeling_efficiency"]
 
     def get_param(self, param: str):
+        """Return the parameter named param."""
         return self.params[param]
 
     def generate_linker(self):
+        """
+        Create a rigid linker: one emitter at params["length"] along z.
+
+        Does nothing (prints a message) if the length is 0.
+        """
         if self.params["length"] > 0:
             single_emitter = np.array([0, 0, self.params["length"]])
             single_emitter = single_emitter[np.newaxis, :]
@@ -120,15 +134,21 @@ class Label:
             print("No linker created due to linker lenght == 0")
 
     def set_target_sequence(self, sequence: str):
+        """Set the target sequence."""
         self.params["target_sequence"] = sequence
 
     def set_emitters(self, emitters):
+        """Set the emitter coordinates (at least one point)."""
         if (np.shape(emitters))[0] < 1:
             print("input need at least 1 points")
         else:
             self.params["emitters_coords"] = emitters
 
     def gen_labeling_entity(self):
+        """
+        Return the labelling entity: the axis pivot, a point one direction
+        vector from it, then the emitter coordinates (as rows of one array).
+        """
         labeling_emitters = copy.copy(self.params["emitters_coords"])
         p1 = np.array(self.params["axis"]["pivot"])
 
@@ -149,6 +169,13 @@ class Label:
     def export_as_file(
         self, filename="customlabel.yaml", write_dir=""
     ):
+        """
+        Write the label as a YAML label file.
+
+        :param filename: name of the file. Default is "customlabel.yaml".
+        :param write_dir: directory prefix, concatenated with filename as is
+            (include the trailing separator).
+        """
         writing_dir = write_dir + filename
         print(f"Writing file in: {writing_dir}")
         # define parameters to write
@@ -181,6 +208,14 @@ class Label:
         show_axis=True,
         return_plot=False,
     ):
+        """
+        Plot the emitter coordinates in 3D, with the label axis.
+
+        :param view_init: view angles [elev, azim, roll]. Default is [0, 0, 0].
+        :param axesoff: if True, hide the axes. Default is True.
+        :param show_axis: if True, draw the label axis. Default is True.
+        :param return_plot: if True, return the figure. Default is False.
+        """
         if self.params["emitters_coords"] is None:
             print(
                 f"Label type is {self.params['label_type']} and does not contain "
@@ -221,6 +256,7 @@ class Label:
                 fig.show
 
     def get_notNone_params(self):
+        """Print the parameters that are not None."""
         for key, value in self.params.items():
             if value is not None:
                 print(f"{key}: {value}")
@@ -232,20 +268,32 @@ def construct_label(
     target_info=None,
 ):
     """
-    Construct an object of class Label.
-    Assumes there exist a configuration file
+    Construct an object of class Label from a label configuration.
+
+    Optional keys of the configuration override the template values:
+    model_ID, distance_to_epitope, distance_between_epitope, paratope,
+    conjugation_target_info, epitope_target_info, wobble_theta (wobble
+    cone half-angle, degrees; None or 0 for no wobble), tilt_theta (mean
+    tilt of the probe from the surface normal, degrees) and fluorophore_id
+    (default "AF647").
+
+    The probe is built from its structure if it has a model ID and a
+    conjugation target type, otherwise as a rigid linker if it has a
+    distance to the target, otherwise it is a direct label.
 
     Args:
-        label_id: (string) ID of Label configuration file
-        fluorophore_id: (string) ID of fluorophore configuration file
+        label_config_dictionary: (dict) Label configuration (not modified).
+        lab_eff: (float) Labelling efficiency; if given, stored as
+            "labelling_efficiency".
+        target_info: (dict) Target "type" and "value"; if given, they
+            replace the target of the configuration.
     Output:
         label: (Label) Object of class Label()
-        label_params: (dictionary)
-        fluorophore_params: (dictionary)
+        label_params: (dict) Configuration with the overrides applied.
     """
     label_params = copy.deepcopy(label_config_dictionary)
 
-    # keynames reserved for parameters that can be iteratet over
+    # keynames reserved for parameters that can be iterated over
     if "model_ID" in label_config_dictionary.keys():
         label_params["model"]["ID"] = label_config_dictionary["model_ID"]
     if "distance_to_epitope" in label_config_dictionary.keys():
@@ -309,7 +357,7 @@ def construct_label(
             ]
         except:
             label_params["position"] = None
-    ######## Building the labelling entity: anribody, linker, direct...
+    ######## Building the labelling entity: antibody, linker, direct...
     if "fluorophore_id" not in label_params.keys():
         fluorophore_id = "AF647"
     else:

@@ -19,6 +19,22 @@ from .analysis.metrics import structural_similarity, pearson_correlation
 
 
 class sweep_generator:
+    """
+    Parameter sweep: virtual samples, image simulations and their analysis.
+
+    Simulates every combination of the swept parameter values
+    (set_sweep_parameters) for the selected structures, probes and
+    modalities, sweep_repetitions times each, and measures every image with
+    the selected metrics (default metrics against a reference image, and
+    custom metrics). Results are in self.analysis["dataframes"]. See
+    run_parameter_sweep for the usual entry point.
+
+    Parameters
+    ----------
+    :param random_seed: int, optional
+        Seed of the experiment, for reproducible sweeps.
+    """
+
     # sweep parameters
     experiment = None
     structures = [
@@ -178,7 +194,9 @@ class sweep_generator:
         Parameters
         ----------
         :param structures: list of str, optional
-            List of 4-letter PDB/CIF IDs or paths to structure files. If None, uses all available structures.
+            List of 4-letter PDB/CIF IDs or paths to structure files. If
+            None (or not a list), the current selection is kept (default
+            ["1XI5"]).
         :param structure_is_path: bool, optional
             If True, structures are paths to structure files (CIF/PDB).
             Default is False.
@@ -202,7 +220,8 @@ class sweep_generator:
         Parameters
         ----------
         :param probe_templates: list of str, optional
-            List of probe configuration filenames. If None, uses all available probes.
+            List of probe configuration filenames. If None (or not a list),
+            the current selection is kept (default ["NHS_ester"]).
         :param **kwargs: Additional keyword arguments.
 
         Returns
@@ -219,7 +238,8 @@ class sweep_generator:
         Parameters
         ----------
         :param modalities: list of str, optional
-            List of modality names. If None, uses all available modalities.
+            List of modality names. If None (or not a list), the current
+            selection is kept (default Widefield, Confocal, STED, SMLM).
         :param **kwargs: Additional keyword arguments.
 
         Returns
@@ -350,7 +370,9 @@ class sweep_generator:
             Name ID of probe configuration file (filename).
         :param reference_probe_parameters: dict, optional
             Probe parameters to use.
-        :param **kwargs: Additional keyword arguments.
+        :param **kwargs:
+            Virtual sample parameters of the reference sample
+            (relative_positions is stored as particle_positions).
 
         Returns
         -------
@@ -380,6 +402,15 @@ class sweep_generator:
     ):
         """
         Generate the reference virtual sample and its parameters.
+
+        Parameters
+        ----------
+        :param use_experiment_probe: bool, optional
+            Use the first probe of the sweep as reference probe (replacing
+            the one set with set_reference_parameters). Defaults to True.
+        :param use_experiment_vsample: bool, optional
+            Use the virtual sample parameters of the experiment for the
+            reference sample. Defaults to True.
 
         Returns
         -------
@@ -421,7 +452,9 @@ class sweep_generator:
         Parameters
         ----------
         :param override: bool, optional
-            If True, regenerate the reference image even if it exists. Defaults to False.
+            If True, regenerate the reference virtual sample even if a
+            reference image exists. The reference image itself is always
+            simulated anew. Defaults to False.
 
         Returns
         -------
@@ -461,8 +494,8 @@ class sweep_generator:
             Path to a TIFF file with a mask of the pixels to analyse
             (positive pixels are used).
         :param override: bool, optional
-            Replace the current reference image. Defaults to True. Set to
-            False if no image or path is given.
+            Replace the current reference image. Defaults to True. Nothing
+            is replaced if no image or path is given.
         :param reference_image: numpy.ndarray, optional
             Reference image (a copy is stored).
         :param reference_image_mask: numpy.ndarray, optional
@@ -521,17 +554,27 @@ class sweep_generator:
         cmap="Grays_r",
     ):
         """
-        Preview or return the first acquisition output image.
+        Preview or return a simulated image, chosen by parameter indices.
 
         Parameters
         ----------
+        :param probe_template, probe_parameters, structural_integrity_parameters, virtual_sample_parameters, modality_template, modality_parameters, acquisition_parameters: int, optional
+            Indices of the parameter combination (they form its ID).
+            Default 0.
+        :param replica_number: int, optional
+            Repetition to show. Defaults to 0.
+        :param frame: int, optional
+            Frame of an image stack. Defaults to 0.
         :param return_image: bool, optional
             If True, return the image array instead of displaying it. Defaults to False.
+        :param cmap: str, optional
+            Colour map. Defaults to "Grays_r".
 
         Returns
         -------
-        numpy.ndarray or None
-            The image array if `return_image` is True, otherwise None.
+        tuple or None
+            (image, parameters of the combination) if `return_image` is
+            True, otherwise None. None if the combination does not exist.
         """
         parameter_id = (
             str(probe_template)
@@ -570,6 +613,7 @@ class sweep_generator:
             print(self.acquisition_outputs_parameters[parameter_id])
 
     def preview_image_output_by_parameter_values(self, **kwargs):
+        """Not implemented: does nothing."""
         pass
 
     def preview_reference_image(self, return_image=False, cmap="Grays_r"):
@@ -579,7 +623,10 @@ class sweep_generator:
         Parameters
         ----------
         :param return_image: bool, optional
-            If True, return the image array instead of displaying it. Defaults to False.
+            If True, return the image array instead of displaying it
+            (the first frame of a stack is displayed). Defaults to False.
+        :param cmap: str, optional
+            Colour map. Defaults to "Grays_r".
 
         Returns
         -------
@@ -603,7 +650,8 @@ class sweep_generator:
         Parameters
         ----------
         :param param_group: str
-            Group of parameter, e.g., 'probe', 'virtual_sample'.
+            Group of parameter: 'probe', 'virtual_sample',
+            'particle_structural_integrity', 'modality' or 'acquisition'.
         :param param_name: str
             Name of parameter to use for sweep.
         :param values: None, tuple, or list, optional
@@ -690,7 +738,9 @@ class sweep_generator:
         For each of these parameters, pass a list of values to sweep over, or a
         tuple (start, stop, step), which gives start, start + step, ... up to
         stop (included; see values_from_range). This applies to every
-        parameter, numeric or integer.
+        parameter, numeric or integer, except random_orientations,
+        random_rotations, orientation_tilt_max and position_jitter_nm: for
+        these a tuple is a list of values, and a single value is accepted.
         For a single value, pass a list with one element.
         If a parameter is None, it is not swept and its default value is used.
 
@@ -738,9 +788,9 @@ class sweep_generator:
             Maximum random tilt, in degrees, of each particle about its
             initial orientation (e.g. lying flat on the coverslip).
         :param position_jitter_nm: optional
-            Maximum random offset (nm) of every particle, drawn anew for
-            every repetition (list of values; a value of [x, y, z] gives
-            per-axis offsets).
+            Maximum random offset (nm) of every particle, in x and y, drawn
+            anew for every repetition. For per-axis offsets, each value is
+            [x, y, z], e.g. [[50, 50, 10]].
         :param minimal_distance: optional
             Not applied in sweeps yet (a warning is printed).
         :param pixelsize_nm: optional
@@ -1015,10 +1065,12 @@ class sweep_generator:
         Parameters
         ----------
         :param metrics_list: list of str, optional
-            A list of metric names to be used in the analysis.
+            Not used (select metrics with use_default_metrics and
+            add_custom_analysis_metrics).
         :param zoom_in: float, optional
-            A zoom factor to be applied during analysis.
-        :param **kwargs: Additional keyword arguments for future extensibility.
+            Stored in analysis_parameters["zoom_in"]; not used by the
+            current analysis.
+        :param **kwargs: Not used.
 
         Returns
         -------
@@ -1036,7 +1088,9 @@ class sweep_generator:
         Parameters
         ----------
         :param plot_type: str
-            The type of plot to configure.
+            The type of plot to configure: "heatmaps", "lineplots",
+            "general", or a metric name (its own heatmap and line plot
+            settings). Other names are ignored.
         :param **kwargs: Plot-specific keyword arguments.
 
         Returns
@@ -1055,7 +1109,7 @@ class sweep_generator:
         ----------
         :param na_as_zero: bool, optional
             If True, NaN values will be treated as zero in plots. Defaults to True.
-            This does not affect the underlying data, only the visualization.
+            This does not affect the underlying data, only the visualisation.
 
         Returns
         -------
@@ -1095,7 +1149,11 @@ class sweep_generator:
         """
         Analyse image simulations against the specified image reference.
 
-        This method generates a dataframe containing the calculated metrics per parameter combination.
+        This method generates a dataframe containing the calculated metrics
+        per image (self.analysis["dataframes"]). Virtual samples,
+        acquisitions and the reference image are generated first if they
+        do not exist yet. If no metric has been selected, the default
+        metrics are used.
 
         Parameters
         ----------
@@ -1108,11 +1166,11 @@ class sweep_generator:
         :param plots: bool, optional
             Generate heatmaps and lineplots from the results dataframe. Defaults to False.
         :param save_images: bool, optional
-            Whether to save images. Defaults to True.
+            Not used (see save_images). Defaults to True.
         :param capture_outputs: bool, optional
             Hide the printed output of virtual sample generation, if the
             acquisitions have not been generated yet. Defaults to True.
-        :param **kwargs: Additional keyword arguments.
+        :param **kwargs: Not used.
 
         Returns
         -------
@@ -1122,7 +1180,8 @@ class sweep_generator:
         -----
         If self.use_reference is False, no reference image is generated or
         loaded, and metrics are called with reference_image=None. Only
-        metrics that do not need a reference (custom metrics) can be used.
+        metrics that do not need a reference (custom metrics) can be used;
+        a ValueError is raised if default metrics are selected.
         """
         if self.acquisition_outputs is None:
             self.generate_acquisitions(capture_outputs=capture_outputs)
@@ -1256,6 +1315,12 @@ class sweep_generator:
             The name of the metric to plot. Required for generating the plot.
         :param decimals: int, optional
             Number of decimal places to format metric values. If not specified, defaults to 3.
+        :param return_figure: bool, optional
+            Keep the figure (heatmaps return None otherwise). Defaults to True.
+        :param filter_dictionary: dict, optional
+            {column: value}: heatmaps use only the matching rows.
+        :param na_as_zero: bool, optional
+            Show missing values as zero. Defaults to True.
         :param **kwargs: Additional keyword arguments passed to the underlying plotting functions.
 
         Notes
@@ -1333,12 +1398,20 @@ class sweep_generator:
             If True, return the matplotlib figure. Defaults to False.
         :param decimals: str, optional
             Format string for decimal places. Defaults to '%.4f'.
-        :param **kwargs: Additional keyword arguments.
+        :param filter_dictionary: dict, optional
+            {column: value}: use only the matching rows.
+        :param annotations: bool, optional
+            Write the values in the cells. Defaults to False.
+        :param palette: colour map, optional
+            Defaults to a diverging palette.
+        :param na_as_zero: bool, optional
+            Show missing values as zero. Defaults to False.
+        :param **kwargs: Passed to _plots.sns_heatmap_pivots.
 
         Returns
         -------
-        matplotlib.figure.Figure
-            The generated heatmap figure.
+        matplotlib.figure.Figure or None
+            The generated heatmap figure, if return_figure is True.
         """
         if metric_name is None:
             metric_name = list(self.metrics.keys())[0]
@@ -1434,7 +1507,11 @@ class sweep_generator:
             Figure size.
         :param decimals: str, optional
             Format string for decimal places.
-        :param **kwargs: Additional keyword arguments.
+        :param return_figure, filter_dictionary: optional
+            Not used (the figure is always returned).
+        :param na_as_zero: bool, optional
+            Plot missing values as zero. Defaults to False.
+        :param **kwargs: Passed to seaborn.lineplot.
 
         Returns
         -------
@@ -1579,10 +1656,11 @@ class sweep_generator:
         Parameters
         ----------
         :param output_name: str, optional
-            Base name for the output image files. Defaults to "vLab4mic_images_".
+            Not used (files are named after the parameter combination ID).
         :param output_directory: str, optional
-            Directory where images will be saved. If not provided, uses a default path
-            based on `self.output_directory` under a "simulated_images" subdirectory. The directory is created if it does not exist.
+            Directory where images will be saved. If not provided, a new
+            subdirectory "simulated_images_<YYYYMMDD>" (with a counter if it
+            exists) of `self.output_directory` is created.
         :param floats_as: callable, optional
             Function to convert numpy float64 values in parameter dictionaries to another type (e.g., float). Defaults to float.
 
@@ -1667,19 +1745,22 @@ class sweep_generator:
         **kwargs,
     ):
         """
-        Add a custom analysis metric function to the sweep generator.
+        Add custom analysis metric functions to the sweep generator.
 
         Parameters
         ----------
         :param custom_metrics: list of callable
             Metric functions. Each is named after its __name__ in the
-            results and plots, and must have the signature given in Notes.
+            results and plots, and must accept the keyword arguments given
+            in Notes.
         :param heatmap_params: dict, optional
             Heatmap plot parameters for these metrics.
             Defaults to {"cmaps_range": "each"}.
         :param lineplots_params: dict, optional
             Line plot parameters for these metrics. Defaults to None (no
             specific parameters).
+        :param clear_existing_metrics: bool, optional
+            Remove the metrics selected before this call. Defaults to False.
         :param **kwargs:
             Not used.
 
@@ -1689,10 +1770,16 @@ class sweep_generator:
 
         Notes
         -----
-        The custom metric function should have the following signature:
-            def custom_metric(ref: np.ndarray, query: np.ndarray, union_mask, **kwargs) -> float:
-                # here union_mask is a binary mask that can be used to filter pixel to use for calculations
-                # Calculate and return the metric value
+        Each metric is called once per simulated image with these keyword
+        arguments, and returns a number:
+            def custom_metric(reference_image=None,
+                              reference_image_pixelsize_nm=None,
+                              reference_image_mask=None,
+                              simulated_image=None,
+                              simulated_image_pixelsize_nm=None,
+                              simulated_image_mask=None, **kwargs) -> float:
+        simulated_image is the first frame of the simulation; the reference
+        arguments are None when the sweep runs without a reference.
         """
         current_metrics = list(self.metrics.keys())
         for m in range(len(custom_metrics)):
@@ -1878,9 +1965,11 @@ def run_parameter_sweep(
     :param save_analysis_results: bool, optional
         Whether to save analysis results. Default is True.
     :param analysis_plots: bool, optional
-        Whether to generate and save analysis plots. Default is True.
+        Whether to generate analysis plots (saved with
+        save_analysis_results). Default is True.
     :param save_sweep_images: bool, optional
-        Whether to save simulated images. Default is True.
+        Whether to save simulated images (only if run_analysis is True).
+        Default is True.
     :param sweep_repetitions: int, optional
         Number of repetitions per parameter combination. Default is 3.
     :param return_generator: bool, optional
@@ -1895,9 +1984,12 @@ def run_parameter_sweep(
         If True, reference_structure is a path to a structure file. If None,
         follows structure_is_path.
     :param reference_probe: str, optional
-        Probe configuration for the reference sample.
+        Probe configuration for the reference sample. Currently replaced
+        by the first sweep probe when the reference is generated (see
+        sweep_generator.generate_reference_sample).
     :param reference_parameters: dict, optional
-        Additional parameters for the reference sample.
+        Virtual sample parameters for the reference sample (see
+        sweep_generator.set_reference_parameters).
     :param reference_image: numpy.ndarray, optional
         Image to use as reference instead of a simulated one. Used only if
         reference_image_parameters is also given.
@@ -1913,11 +2005,14 @@ def run_parameter_sweep(
     :param clear_experiment: bool, optional
         Whether to clear the experiment before running. Default is True.
     :param run_analysis: bool, optional
-        Whether to run analysis after simulation. Default is True.
+        Whether to simulate and analyse the sweep. If False, the sweep is
+        only set up (use return_generator to run it later). Default is True.
     For each of these parameters, pass a list of values to sweep over, or a
     tuple (start, stop, step), which gives start, start + step, ... up to
     stop (included; see values_from_range). This applies to every
-    parameter, numeric or integer.
+    parameter, numeric or integer, except random_orientations,
+    random_rotations, orientation_tilt_max and position_jitter_nm, which
+    also accept a single value.
     For a single value, pass a list with one element.
     If a parameter is None, it is not swept and its default value is used.
     See sweep_generator.set_sweep_parameters for their meaning and units.
@@ -1945,8 +2040,9 @@ def run_parameter_sweep(
         - rotation_angles
         - random_orientations, random_rotations, orientation_tilt_max (maximum
           random tilt in degrees about the initial orientation)
-        - position_jitter_nm (maximum random offset in nm of every particle,
-          drawn anew for every repetition; off by default)
+        - position_jitter_nm (maximum random offset in nm of every particle
+          in x and y, drawn anew for every repetition; off by default; for
+          per-axis offsets each value is [x, y, z])
         - minimal_distance
         - pixelsize_nm
         - lateral_resolution_nm
@@ -1961,9 +2057,13 @@ def run_parameter_sweep(
     :param na_as_zero: bool, optional
         Show missing metric values as zero in plots. Default is True.
     :param custom_metrics: list of callable, optional
-        Additional metrics; see sweep_generator.add_custom_analysis_metrics.
+        Additional metrics, e.g. from
+        analysis.distinguishability.feature_metrics; see
+        sweep_generator.add_custom_analysis_metrics.
     :param default_metrics: list of str, optional
-        Default metrics to compute. Default is ["ssim", "pearson"].
+        Default metrics to compute against the reference. Default is
+        ["ssim", "pearson"]. Ignored if use_reference is False; with a
+        reference and no metric selected at all, both are used.
     :param plot_parameters: dict, optional
         Plot settings as {plot_type: {parameter: value}}, passed to
         sweep_generator.set_plot_parameters, e.g.

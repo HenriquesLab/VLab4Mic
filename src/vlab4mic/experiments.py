@@ -1,3 +1,12 @@
+"""
+High-level interface to set up and run VLab4Mic simulations.
+
+ExperimentParametrisation holds every module of a simulation (structure,
+probes, virtual sample, imaging modalities and acquisition settings) and
+builds them on request. The module-level functions generate_virtual_sample,
+build_virtual_microscope, image_vsample and run_replicates wrap it for
+common workflows.
+"""
 from dataclasses import dataclass, field, fields
 from typing import List, Dict
 import numpy as np
@@ -37,6 +46,24 @@ if not os.path.exists(output_path):
 
 @dataclass
 class ExperimentParametrisation:
+    """
+    Parameters and generated objects of a VLab4Mic simulation.
+
+    On creation, reads the local configuration files (structures, probes,
+    fluorophores, modalities) and builds an example experiment (structure
+    1XI5, NHS_ester probe and the example modalities).
+
+    Parameters
+    ----------
+    :param experiment_id : str, optional
+        Name used for the outputs of run_simulation.
+    :param random_seed : int, optional
+        Seed for the experiment. Each virtual sample build draws its own
+        seed from it, so repeated builds are independent but the sequence
+        is reproducible. None (default) uses fresh entropy.
+
+    Other fields are filled by the methods and need not be given.
+    """
     experiment_id: str = "vLab4mic_experiment"
     structure_id: str = "1XI5"
     structure_format: str = "CIF"
@@ -215,6 +242,9 @@ class ExperimentParametrisation:
             The identifier of the structure to select. Default is "1XI5".
         :param build : bool, optional
             If True, triggers the build process for the structure module. Default is True.
+        :param structure_path : str, optional
+            Path to a PDB/CIF file to load instead of a local structure; its
+            extension sets the structure format. Default is None.
 
         Returns
         -------
@@ -233,7 +263,8 @@ class ExperimentParametrisation:
     def clear_structure(self):
         """
         Clear the current structure by resetting the structure ID and related parameters.
-        This method sets the structure ID to None and resets the structure object if it exists.
+        This method sets the structure ID and path to None and resets the structure object if it exists.
+
         Returns
         -------
         None
@@ -250,9 +281,10 @@ class ExperimentParametrisation:
         Add a new imaging modality to the experiment.
 
         If the specified modality name exists in the local modalities, it copies the parameters from the local template.
-        Otherwise, it uses the 'Widefield' modality parameters as a template to create a new modality.
+        Otherwise, it uses `modality_template` (or 'Widefield') as a template to create a new modality,
+        which is then also registered as a local modality.
         Additional parameters for the modality can be specified via keyword arguments and will override the defaults.
-        Optionally, the modality output can be saved by setting `save` to True.
+        The acquisition parameters are set to their defaults (see set_modality_acq).
 
         Parameters
         ----------
@@ -260,6 +292,8 @@ class ExperimentParametrisation:
             The name of the modality to add.
         :param save : bool, optional
             If True, saves the modality output. Default is False.
+        :param modality_template : str, optional
+            Local modality used as template for a new modality name. Default is None ("Widefield").
         :param **kwargs
             Arbitrary keyword arguments to override or set specific modality parameters.
 
@@ -319,7 +353,8 @@ class ExperimentParametrisation:
         """
         Update or remove an imaging modality's parameters.
 
-        This method allows updating specific parameters of an imaging modality, such as pixel size, lateral and axial resolution, and PSF voxel size.
+        This method allows updating specific parameters of an imaging modality, such as pixel size, lateral and axial resolution,
+        PSF voxel size, depth of field, point scanning and localisation settings.
         If `remove` is True, the modality is removed from the internal dictionaries.
 
         Parameters
@@ -329,14 +364,14 @@ class ExperimentParametrisation:
         :param pixelsize_nm : float, optional
             The new pixel size in nanometers. If provided, updates the detector pixel size.
             It does not need to be a multiple of the PSF voxel size.
-        :param lateral_resolution_nm : int, optional
-            The new lateral resolution in nanometers. If provided, updates the lateral standard deviations of the PSF.
-        :param axial_resolution_nm : int, optional
-            The new axial resolution in nanometers. If provided, updates the axial standard deviation of the PSF.
+        :param lateral_resolution_nm : float, optional
+            Standard deviation of the PSF in x and y, in nanometers.
+        :param axial_resolution_nm : float, optional
+            Standard deviation of the PSF in z, in nanometers.
         :param psf_voxel_nm : float, optional
             The new PSF voxel size in nanometers. If provided, updates the PSF voxel size for all axes,
             keeping the physical PSF widths and depth of field.
-        :param depth_of_field_nm : int, optional
+        :param depth_of_field_nm : float, optional
             Depth of field in nanometers. Sets the PSF depth, in voxels of the current PSF voxel size.
         :param remove : bool, optional
             If True, removes the specified modality from the internal dictionaries. Default is False.
@@ -348,7 +383,8 @@ class ExperimentParametrisation:
             Mean number of localisations per emitter, for localisation-based modalities.
         :param simulate_localistations : bool, optional
             If False, emitters are imaged directly instead of as localisations: lateral_precision,
-            axial_precision and nlocalisations are set to None. Default is True.
+            axial_precision and nlocalisations are set to None and the localisation keyword
+            arguments are ignored. Default is True.
         :param **kwargs
             scanning (bool): point-scanning modality, for which exp_time is
             the pixel dwell time (see Imager.get_photon_exposure).
@@ -363,7 +399,8 @@ class ExperimentParametrisation:
 
         Notes
         -----
-        After updating any parameters, the imaging modality is reconfigured in the imager.
+        After updating any parameters, the imaging modality is reconfigured in the imager,
+        which must already exist. Other keyword arguments are ignored.
         """
         if remove:
             self.imaging_modalities.pop(modality_name, None)
@@ -493,7 +530,8 @@ class ExperimentParametrisation:
         :param channels : list of str, optional
             List of channel names to use. Default is ["ch0"].
         :param **kwargs
-            Additional keyword arguments for modality-specific parameters.
+            Ignored; accepted so that a dictionary of modality and acquisition
+            parameters can be passed whole.
 
         Notes
         -----
@@ -512,8 +550,9 @@ class ExperimentParametrisation:
     def clear_modalities(self):
         """
         Clear all selected imaging modalities and their acquisition parameters.
-        This method resets the `imaging_modalities` and `selected_mods` dictionaries to empty states,
-        effectively removing all configured modalities from the experiment.
+        This method removes every modality from the `imaging_modalities` and `selected_mods` dictionaries
+        and discards the imager.
+
         Returns
         -------
         None
@@ -528,14 +567,14 @@ class ExperimentParametrisation:
 
     def reset_to_defaults(self, module="acquisitions", **kwargs):
         """
-        Reset acquisition parameters or other module settings to their default values.
+        Reset the acquisition parameters of every selected modality to their default values.
 
         Parameters
         ----------
         :param module : str, optional
-            The module to reset. Default is "acquisitions".
+            The module to reset. Only "acquisitions" is supported. Default is "acquisitions".
         :param **kwargs
-            Additional keyword arguments passed to the reset function.
+            Acquisition parameters passed to set_modality_acq instead of the defaults.
 
         Returns
         -------
@@ -547,12 +586,15 @@ class ExperimentParametrisation:
 
     def _build_structure(self, keep=True):
         """
-        Build the structure object for the experiment.
+        Build the structure object for the experiment and store it.
+
+        Loads the structure from structure_path if set, otherwise from the
+        local configuration of structure_id.
 
         Parameters
         ----------
         :param keep : bool, optional
-            If True, store the structure in the experiment. Default is True.
+            Unused; the structure is always stored. Default is True.
 
         Returns
         -------
@@ -575,23 +617,21 @@ class ExperimentParametrisation:
 
     def _build_label(self, lab_eff=1, keep=False, **kwargs):
         """
-        Create a list with one dictionary with the setup info for creating a label.
-
-        Assumes there is only one label stored in the attribute "structure_label" and one in "fluorophore_id".
+        Return the configuration of every probe in the experiment.
 
         Parameters
         ----------
         :param lab_eff : float, optional
-            Labelling efficiency. Default is 1.
+            Unused (each probe keeps its own labelling efficiency). Default is 1.
         :param keep : bool, optional
-            If True, keep the label. Default is False.
+            Unused. Default is False.
         :param **kwargs
-            Additional keyword arguments for label creation.
+            Unused.
 
         Returns
         -------
         list
-            List of label dictionaries.
+            Copies of the probe parameter dictionaries in probe_parameters.
         """
         labels_list = []
         for probe_name, probe_params in self.probe_parameters.items():
@@ -620,21 +660,25 @@ class ExperimentParametrisation:
 
     def _build_particle(self, lab_eff=1.0, structural_integrity_build=None, keep=False):
         """
-        Build the particle object for the experiment, optionally adding structural_integritys.
+        Build the labelled particle from the structure and probes, and set its structural integrity.
+
+        Structural integrity from structural_integrity_eps is applied only if
+        it is fully set (see set_structural_integrity); otherwise the
+        particle is complete (integrity 1).
 
         Parameters
         ----------
         :param lab_eff : float, optional
-            Labelling efficiency. Default is 1.0.
+            Unused (each probe keeps its own labelling efficiency). Default is 1.0.
         :param structural_integrity_build : float or None, optional
-            Defect parameter to use. Default is None.
+            Structural integrity to use instead of the stored value. Default is None.
         :param keep : bool, optional
             If True, store the particle in the experiment. Default is False.
 
         Returns
         -------
         particle or None
-            The particle object if created, else None.
+            The particle object if created, else None (no structure or no probes).
         """
         if self.generators_status("structure"):
             self._check_if_structural_integrity()
@@ -670,7 +714,11 @@ class ExperimentParametrisation:
         **kwargs,
     ):
         """
-        Build the coordinate field for the experiment, either from the current particle or as a minimal field.
+        Build the coordinate field (virtual sample), either from the current particle or as a minimal field.
+
+        Uses virtualsample_params and a new seed from the experiment seed
+        generator, so each call is an independent realisation. Resets
+        exported_coordinate_field to None before building.
 
         Parameters
         ----------
@@ -679,14 +727,14 @@ class ExperimentParametrisation:
         :param keep : bool, optional
             If True, store the field in the experiment. Default is False.
         :param coordinate_field_path : str or None, optional
-            Path to a coordinate field file. Default is None.
+            Unused. Default is None.
         :param **kwargs
             Additional keyword arguments for field creation.
 
         Returns
         -------
         exported_field or None
-            The exported field if created, else None.
+            The exported field if built from the particle; None for a minimal field.
         """
         self.exported_coordinate_field = None
         if use_self_particle and self.generators_status("particle"):
@@ -718,6 +766,9 @@ class ExperimentParametrisation:
     def _build_imager(self, use_local_field=False, prints=True):
         """
         Build the imager object for the experiment using the selected imaging modalities.
+
+        Acquisition parameters of every selected modality are reset to their
+        defaults, using all channels of the imager.
 
         Parameters
         ----------
@@ -767,6 +818,7 @@ class ExperimentParametrisation:
             print("No modalities")
 
     def _gen_modality_noise_images(self):
+        """Store a noise-only image (exposure time 0) per modality in modality_noise_images."""
         for modality_name in self.imager.modalities.keys():
             self.modality_noise_images[modality_name], _beads, _im_noiseless, _b_noiseless = self.imager.generate_imaging(
                 modality=modality_name,
@@ -774,17 +826,17 @@ class ExperimentParametrisation:
 
     def generators_status(self, generator_name):
         """
-        Return the status of the specified generator.
+        Return whether the specified object has been built.
 
         Parameters
         ----------
         :param generator_name : str
-            The name of the generator whose status is to be retrieved.
+            Key of objects_created, e.g. "structure", "particle", "coordinate_field" or "imager".
 
         Returns
         -------
-        object
-            The status or object associated with the given generator name from the objects_created dictionary.
+        bool
+            The flag stored in objects_created for generator_name.
 
         Raises
         ------
@@ -807,11 +859,12 @@ class ExperimentParametrisation:
         Parameters
         ----------
         :param use_locals : bool, optional
-            Determines whether to use local variables or attributes when building objects. Default is True.
+            If True, store the particle and virtual sample in the experiment, build the virtual sample
+            from the stored particle and the imager from the stored virtual sample. Default is True.
         :param modules : list, optional
             List of module names to build. If "all" is included, builds all available modules: "structure", "particle", "coordinate_field", and "imager". Default is ["all"].
         :param **kwargs
-            Additional keyword arguments for building modules.
+            Unused.
 
         Notes
         -----
@@ -844,7 +897,7 @@ class ExperimentParametrisation:
         """
         Calculate a reference image of the virtual sample by using the ideal parameters for each of the parameters to sweep.
 
-        Requires the dictionary of the params2sweep. If modality_wise is True (default), a reference is calculated for each modality with that modality's parameters. Otherwise, it will use the Reference modality configuration to generate an idealised image as reference.
+        Requires sweep_pars with an "ideal" value per parameter, including "labelling_efficiency". If modality_wise is True, a reference is calculated for each modality with that modality's parameters. Otherwise (default), it will use the Reference modality configuration to generate an idealised image as reference for each modality.
 
         Parameters
         ----------
@@ -918,15 +971,22 @@ class ExperimentParametrisation:
         return _reference, _reference_parameters
 
     def clear_labelled_structure(self):
+        """Remove all probes and the labelled particle (see remove_probes)."""
         self.remove_probes()
 
     def clear_virtual_sample(self):
+        """Discard the exported virtual sample, if a virtual sample has been built."""
         if self.generators_status("coordinate_field"):
             self.exported_coordinate_field = None
             self.objects_created["exported_coordinate_field"] = False
         print("Virtual sample cleared")
 
     def create_example_experiment(self):
+        """
+        Set up and build the default experiment: structure 1XI5, the
+        NHS_ester probe, the current virtual sample parameters and the
+        example modalities.
+        """
         with io.capture_output() as captured:
             self.select_structure("1XI5", build=False)
             self.add_probe()
@@ -938,7 +998,7 @@ class ExperimentParametrisation:
 
     def clear_experiment(self):
         """
-        Clear the current experiment by resetting all parameters and objects.
+        Clear the structure, probes, virtual sample, modalities and results of the experiment.
         """
         self.clear_structure()
         self.clear_labelled_structure()
@@ -960,7 +1020,9 @@ class ExperimentParametrisation:
         (labelling efficiency, steric exclusion, degree of labelling, wobble
         and tilt), structural integrity, particle placement and orientation,
         and its own photon and detector noise. With a random_seed, the
-        sequence of realisations is reproducible.
+        sequence of realisations is reproducible. Requires a built particle
+        and imager; the last realisation is kept as the experiment's
+        virtual sample.
 
         Parameters
         ----------
@@ -1015,7 +1077,8 @@ class ExperimentParametrisation:
         x [nm], y [nm], z [nm], intensity [photon], uncertainty [nm]).
         Coordinates are in nm from the origin of the imaged field. These
         tables are the hand-off to raw-frame or STED simulators and to
-        localisation analysis software.
+        localisation analysis software. The experiment parameters are
+        also written (see save_parameters).
 
         Parameters
         ----------
@@ -1029,7 +1092,7 @@ class ExperimentParametrisation:
         Returns
         -------
         list of str
-            Paths of the files written.
+            Paths of the files written, starting with the parameters file.
         """
         if output_directory is None:
             output_directory = self.output_directory
@@ -1061,23 +1124,30 @@ class ExperimentParametrisation:
         """
         Run a simulation for the specified imaging modality or all modalities.
 
+        Builds the imager first if needed.
+
         Parameters
         ----------
         :param name : str, optional
-            Name of the experiment or simulation. Default is "vlab4mic_experiment".
+            Name used for output files. Default is "vlab4mic_experiment". With modality "All",
+            experiment_id is used instead when set.
         :param acq_params : dict or None, optional
-            Acquisition parameters for the simulation. If None and modality is "All", uses self.selected_mods.
+            Acquisition parameters per modality, used only with modality "All". If None, uses self.selected_mods.
+            A single modality always uses its entry in self.selected_mods.
         :param save : bool, optional
-            Whether to save the simulation output to disk. Default is False.
+            Whether to write the images and the experiment parameters (see save_parameters)
+            to the experiment output directory. Default is False.
         :param modality : str, optional
-            The imaging modality to simulate. If "All", simulates all available modalities. Default is "All".
+            The imaging modality to simulate. If "All", simulates every modality in the acquisition
+            parameters. Default is "All".
         :param **kwargs
-            Additional keyword arguments passed to the imaging generator.
+            Unused.
 
         Returns
         -------
-        dict or None
-            Simulation output as a dictionary mapping modality names to results. Returns None if the imager could not be created.
+        tuple of dict, or None
+            (images, images_noiseless), each {modality: {channel: array}}. With modality "All",
+            images is also stored in self.results. None if the imager could not be created.
         """
         if not self.generators_status("imager"):
             self.build(modules="imager")
@@ -1170,34 +1240,38 @@ class ExperimentParametrisation:
         """
         Add a probe configuration to the experiment.
 
-        This method loads a probe configuration from a YAML file, updates its parameters based on the provided arguments,
-        and stores it in the experiment's probe parameters. It supports customization of probe properties such as target type,
-        fluorophore, model, conjugation details, and more.
+        This method copies a local probe configuration (template), updates its parameters based on the provided arguments,
+        and stores it in the experiment's probe parameters. It supports customisation of probe properties such as target type,
+        fluorophore, model, conjugation details, and more. Without target information in the arguments or the template,
+        a C-terminal sequence of the structure is used as target.
 
         Parameters
         ----------
+        :param probe_template : str, optional
+            Name of the local probe configuration to start from. Default is "NHS_ester".
         :param probe_name : str, optional
-            Name of the probe. Default is "NHS_ester".
+            Name of the probe. Default is None (the template name).
         :param probe_target_type : str, optional
-            Type of the probe target (e.g., "Primary", "Secondary").
-        :param probe_target_value : str, optional
-            Value or identifier of the probe target.
+            Type of the probe target: "Sequence", "Atom_residue" or "Primary".
+        :param probe_target_value : str or dict, optional
+            Value of the probe target (a sequence, a dictionary with "Atom" and "Residue", or the name of
+            the primary probe).
         :param probe_target_option : str, optional
-            Additional option for the probe target, used for secondary epitopes.
+            For target type "Primary": epitope on the primary probe that this probe binds.
         :param probe_distance_to_epitope : float, optional
             Distance from the probe to the epitope.
         :param probe_model : str, optional
-            List of model identifiers for the probe.
+            Model identifier (PDB/CIF ID) for the probe.
         :param probe_fluorophore : str, optional
             Identifier for the fluorophore. Default is "AF647".
-        :param probe_steric_hindrance : Any, optional
-            Steric hindrance value or configuration.
+        :param probe_steric_hindrance : float, optional
+            Minimum distance between targets bound by the probe (steric hindrance).
         :param probe_paratope : str, optional
             Paratope identifier or information.
-        :param probe_conjugation_target_info : Any, optional
-            Information about the conjugation target.
+        :param probe_conjugation_target_info : dict, optional
+            Conjugation target, with keys "type" and "value".
         :param probe_DoL : float, optional
-            Efficiency of the probe conjugation.
+            Degree of labelling: mean number of fluorophores per probe.
         :param probe_secondary_epitope : Any, optional
             Information about a secondary epitope target.
         :param probe_wobble_theta : float, optional
@@ -1212,16 +1286,19 @@ class ExperimentParametrisation:
         :param labelling_efficiency : float, optional
             Efficiency of probe labelling. Default is 1.0.
         :param as_primary : bool, optional
-            Whether to treat the probe as a primary linker. Default is False.
+            Whether to treat the probe as a primary linker (its DoL is set to None). Default is False.
+        :param peptide_motif : dict, optional
+            Arguments for structure.get_peptide_motif; if a sequence is found, it becomes the target
+            (type "Sequence").
+        :param fluorophore_parameters : dict, optional
+            Parameters for probe_fluorophore, passed to add_fluorophore_parameters.
         :param **kwargs
-            Additional keyword arguments for future extensions.
+            Ignored.
 
         Raises
         ------
-        FileNotFoundError
-            If the probe configuration YAML file does not exist.
         KeyError
-            If required keys are missing in the configuration or probe parameters.
+            If probe_template is not a local probe, or required keys are missing in the configuration.
 
         Notes
         -----
@@ -1361,6 +1438,8 @@ class ExperimentParametrisation:
         :param blinking_rates : dict, optional
             Blinking kinetics (kon, koff, kbleach, initial_state,
             photons_per_blink); photons_per_blink sets bead brightness.
+        :param **kwargs
+            Ignored.
 
         Returns
         -------
@@ -1436,26 +1515,41 @@ class ExperimentParametrisation:
         **kwargs,
     ):
         """
-        Set parameters for the virtual sample by loading a template configuration and optionally overriding specific values.
+        Set parameters for the virtual sample, overriding the given values.
+
+        By default (update_mode True) the current parameters are updated;
+        with update_mode False they are first replaced by a template
+        configuration. Arguments left as None keep the current value, except
+        minimal_distance (see below). Takes effect at the next build of the
+        virtual sample.
 
         Parameters
         ----------
         :param virtualsample_template : str, optional
-            Name of the virtual sample template YAML file (without extension) to load. Default is "square1x1um_randomised".
-        :param sample_dimensions : list of int, optional
-            Dimensions of the sample to override the template value.
+            Name of the virtual sample template YAML file (without extension), loaded only if
+            update_mode is False. Default is "square1x1um_randomised".
+        :param update_mode : bool, optional
+            If True (default), update the current parameters instead of loading the template.
+        :param sample_dimensions : list of float, optional
+            X, Y and Z sizes of the sample in nanometers.
         :param number_of_particles : int, optional
             Number of particles to override the template value.
         :param particle_positions : list, optional
             List of particle positions to override the template value.
         :param random_orientations : bool, optional
-            Whether to randomize particle orientations, overrides the template value.
+            Whether to randomise particle orientations.
         :param random_placing : bool, optional
-            Whether to randomize particle placement, overrides the template value.
+            Whether to randomise particle placement.
         :param sample_inital_orientation : list of 3 floats, optional
             Orientation (direction of the particle axis) for every particle.
             With orientation_tilt_max, the orientation about which particles
-            are tilted.
+            are tilted. Ignored unless it has 3 values.
+        :param orientation_per_particle : list, optional
+            Orientation of each particle, one per particle (used if
+            random_orientations is False).
+        :param rotation_per_particle : list, optional
+            Rotation of each particle about its axis, one per particle (used
+            if random_rotations is False).
         :param orientation_tilt_max : float, optional
             Maximum tilt in degrees. Each particle axis is drawn uniformly
             over the spherical cap within this angle of
@@ -1468,7 +1562,8 @@ class ExperimentParametrisation:
             and z. Places particles at random positions relative to the
             detector pixels. Default None (no offset).
         :param minimal_distance : float, optional
-            Minimum distance between particles.
+            Minimum distance between particles. If None, the value of the
+            current virtual sample is used (None if no virtual sample exists).
         :param random_rotations : bool, optional
             Rotate each particle about its axis by a random angle (or one
             drawn from rotation_angles).
@@ -1480,7 +1575,7 @@ class ExperimentParametrisation:
         :param axial_offset : list of float, optional
             Axial positions to draw each particle's z from.
         :param **kwargs
-            Additional keyword arguments (currently unused).
+            Unused.
 
         Returns
         -------
@@ -1562,26 +1657,38 @@ class ExperimentParametrisation:
         Generate and set relative positions for a virtual sample based on features detected in an input image.
 
         This method processes the provided image to extract feature coordinates using the specified detection mode
-        and parameters. The resulting positions are stored in `self.virtualsample_params["relative_positions"]`,
-        and the sample's physical dimensions are updated accordingly. The method then triggers the build process
-        for the 'coordinate_field' and 'imager' modules.
+        and parameters. The resulting positions are stored in `self.virtualsample_params["relative_positions"]`
+        (one particle per position, without random orientation or placement), and the sample's physical
+        dimensions are updated accordingly. If positions_are_epitopes is True, the positions instead become
+        the targets of the first probe in a single particle spanning the image. The method then triggers
+        the build process for the 'coordinate_field' and 'imager' modules.
 
         Parameters
         ----------
         :param img : array-like
-            The input image (as a NumPy array or compatible format) to be analyzed for feature detection.
+            The input image (as a NumPy array or compatible format) to be analysed for feature detection.
         :param mode : str, optional
-            The feature detection mode to use (e.g., "localmaxima"). Default is "localmaxima".
+            The feature detection mode to use: "localmaxima" (default) or "mask" (random pixels of a mask).
+        :param positions_are_epitopes : bool, optional
+            If True, use the positions as epitopes of the first probe (normals along z) instead of
+            particle positions; the structure is cleared. Default is False.
         :param sigma : float or None, optional
             Standard deviation for Gaussian smoothing. If None, no smoothing is applied.
         :param background : float or None, optional
             Background intensity to subtract from the image. If None, no subtraction.
         :param threshold : float or None, optional
             Minimum intensity threshold for feature detection. If None, uses default.
-        :param pixelsize : float or None, optional
-            Pixel size of the input image. If None, uses default.
+        :param pixelsize : float
+            Pixel size of the input image in nanometers. Required.
         :param min_distance : float or None, optional
-            Minimum distance between detected features. If None, uses default.
+            Minimum distance between detected features, in the units of pixelsize. If None, 1 pixel.
+            Also used as the minimal distance between particles.
+        :param elevation_img : array-like, optional
+            Image whose values set the relative z position of each feature.
+        :param normalise_elevation : bool, optional
+            If True (default), normalise elevation_img before use.
+        :param max_elevation_nm : float, optional
+            Z size of the sample in nanometers. Default is 100.
         :param **kwargs
             Additional keyword arguments passed to the feature detection function.
 
@@ -1747,11 +1854,21 @@ class ExperimentParametrisation:
         self, as_string=True, newline="<br>", modalities_acq_params=False
     ):
         """
-        Print the current settings of the experiment, including structure, particle, coordinate field, and imaging modalities.
+        Summarise the current settings of the experiment: structure, normals mode, probes, virtual sample and imaging modalities.
 
-    Returns
-    -------
-    None
+        Parameters
+        ----------
+        :param as_string : bool, optional
+            If True (default), return the summary; otherwise print it.
+        :param newline : str, optional
+            Line separator. Default is "<br>".
+        :param modalities_acq_params : bool, optional
+            If True, include the acquisition parameters of each modality. Default is False.
+
+        Returns
+        -------
+        str or None
+            The summary if as_string is True, else None.
         """
         string = "Current settings of the experiment:" + newline
         string += f"Structure ID: {self.structure_id}" + newline
@@ -1774,11 +1891,31 @@ class ExperimentParametrisation:
             return string
 
     def expand_virtual_sample(self, factor=1):
+        """
+        Expand the virtual sample isotropically and rebuild the imager.
+
+        :param factor : float, optional
+            Expansion factor; values of 1 or less do nothing. Default is 1.
+        """
         if factor > 1:
             self.coordinate_field.expand_isotropically(factor=factor)
             self.build(modules=["imager",])
 
     def set_structure_axis_euler(self, phi = 0, psi=0, theta=0, order="zyx"):
+        """
+        Set the structure axis to the x unit vector rotated by Euler angles.
+
+        Parameters
+        ----------
+        :param phi, psi, theta : float, optional
+            Euler angles (see apply_euler_rotation). Default is 0.
+        :param order : str, optional
+            Rotation order. Currently ignored: "zyx" is always used.
+
+        Returns
+        -------
+        None
+        """
         reference_vector = np.array([1,0,0]) # unitary vector in X
         reference_rotated = apply_euler_rotation(
             reference_vector, 
@@ -1830,6 +1967,27 @@ class ExperimentParametrisation:
             structural_integrity_large_cluster: float = None,
             reset_parameters=False,
     ):
+        """
+        Set the structural integrity parameters used when building the particle.
+
+        Structural integrity is applied only when all three values are set.
+
+        Parameters
+        ----------
+        :param structural_integrity : float, optional
+            Fraction of the structure to keep (1 is intact).
+        :param structural_integrity_small_cluster : float, optional
+            In Å, distance used to group epitopes into multimers (eps1).
+        :param structural_integrity_large_cluster : float, optional
+            In Å, distance within which multimers are neighbours (eps2).
+        :param reset_parameters : bool, optional
+            If True, clear all three values (disabling structural integrity)
+            and ignore the others. Default is False.
+
+        Returns
+        -------
+        None
+        """
         if reset_parameters:
             self.structural_integrity_eps["structural_integrity"] = None
             self.structural_integrity_eps["eps1"] =  None
@@ -1900,22 +2058,35 @@ def generate_virtual_sample(
     """
     Create a virtual sample from a structure model.
 
+    The virtual sample parameters are read from virtual_sample_template and
+    overridden by the arguments; random_orientations, random_placing,
+    sample_inital_orientation, rotation_angles, xy/xz/yz_orientations and
+    axial_offset always override the template, with their defaults if not
+    given.
+
     Parameters
     ----------
     :param structure : str, optional
         4-letter ID of PDB/CIF model. Default is "1XI5".
-    :param structure_is_path : logical
-        Use structure value as absolute path for the PDB/CIF file.
+    :param structure_is_path : bool, optional
+        Use structure value as absolute path for the PDB/CIF file. Default is False.
     :param structure_axis_euler: list
-        Specify euler angles for structure central axis orientation with order zyx. For perspective angles the order is [Azimutal, Elevation, Roll]
+        Specify euler angles for structure central axis orientation with order zyx. For perspective angles the order is [Azimuthal, Elevation, Roll]
+    :param structure_global_normal_orientation : str or numpy.ndarray, optional
+        How target normals are assigned: a mode name (see set_structure_normal_params), or a vector
+        used for every site ("global" mode).
+    :param probe_template : str, optional
+        Name of the probe configuration file (filename). Default is "NHS_ester".
     :param probe_name : str, optional
-        Name ID of probe configuration file (filename).
+        Name for the probe. Default is the template name.
     :param probe_target_type : str, optional
         Options: "Sequence", "Atom_residue", or "Primary".
     :param probe_target_value : str or dict, optional
         For target type "Sequence" or "Primary", a string. For "Atom_residue", a dictionary with keys "Atom" and "Residue".
     :param probe_distance_to_epitope : float, optional
         Minimal distance set from epitope and probe paratope.
+    :param probe_steric_hindrance : float, optional
+        Minimum distance between targets bound by the probe.
     :param probe_model : list of str, optional
         4-letter ID(s) of PDB/CIF model(s).
     :param probe_fluorophore : str, optional
@@ -1925,7 +2096,7 @@ def generate_virtual_sample(
     :param probe_conjugation_target_info : Any, optional
         Information about the probe conjugation target.
     :param probe_DoL : float, optional
-        Efficiency of conjugation of emitters.
+        Degree of labelling: mean number of fluorophores per probe.
     :param probe_secondary_epitope : str, optional
         Sequence within probe model to be used as epitope for a secondary.
     :param probe_wobble_theta : float, optional
@@ -1937,9 +2108,10 @@ def generate_virtual_sample(
     :param structural_integrity_small_cluster : float, optional
         In Å, distance used to group epitopes into multimers.
     :param structural_integrity_large_cluster : float, optional
-        In Å, distance within multimers to consider neighbors.
+        In Å, distance within which multimers are neighbours.
     :param structural_integrity : float, optional
-        Fraction of structural_integrity to model.
+        Fraction of the structure kept, between 0 and 1. Applied only if
+        both cluster distances are also given.
     :param virtual_sample_template : str, optional
         Name of the configuration file for template. Default is "square1x1um_randomised".
     :param sample_dimensions : list of float, optional
@@ -1952,10 +2124,41 @@ def generate_virtual_sample(
         If True, each particle will be randomly assigned a new orientation. Default is False.
     :param random_placing : bool, optional
         Define if position in field is random or the center of field. Default is False.
+    :param sample_inital_orientation : list of 3 floats, optional
+        Orientation of every particle axis (see set_virtualsample_params).
+    :param orientation_per_particle : list, optional
+        Orientation of each particle (used if random_orientations is False).
+    :param xy_orientations, xz_orientations, yz_orientations : list of float, optional
+        Angles in degrees to draw plane-wise orientations from (with random_orientations).
+    :param axial_offset : list of float, optional
+        Axial positions to draw each particle's z from.
+    :param rotation_per_particle : list, optional
+        Rotation of each particle about its axis (used if random_rotations is False).
+    :param random_rotations : bool, optional
+        Rotate each particle about its axis by a random angle. Default is False.
+    :param rotation_angles : list of float, optional
+        Angles in degrees to draw rotations from.
+    :param orientation_tilt_max : float, optional
+        Maximum random tilt in degrees of each particle axis about
+        sample_inital_orientation (see set_virtualsample_params).
+    :param position_jitter_nm : float or list of 3 floats, optional
+        Maximum random offset (nm) of every particle (see set_virtualsample_params).
+    :param expansion_factor : float, optional
+        Isotropic expansion of the virtual sample; values of 1 or less do nothing. Default is 1.
     :param clear_probes : bool, optional
-        If True, default parameters will be cleared. Default is False.
+        If True, no probe is added from the single-probe arguments. Default is False.
+    :param clear_experiment : bool, optional
+        If True, clear the default experiment before setting it up. Default is False.
+    :param primary_probe, secondary_probe : dict, optional
+        add_probe arguments for a primary and a secondary probe; used instead of the
+        single-probe arguments when both are given.
+    :param probe_list : list of dict, optional
+        add_probe arguments for each probe (each must include "probe_name"); used instead
+        of the single-probe arguments when primary_probe and secondary_probe are not given.
+    :param random_seed : int, optional
+        Seed of the experiment, for a reproducible virtual sample.
     :param **kwargs
-        Additional keyword arguments.
+        Ignored.
 
     Returns
     -------
@@ -2117,14 +2320,19 @@ def build_virtual_microscope(
         List of modality names. Overrides the `modality` parameter if provided.
     :param experiment : ExperimentParametrisation, optional
         An Experiment object. If None, a new one is created.
+    :param random_seed : int, optional
+        Seed of the new experiment (ignored if experiment is given).
     :param **kwargs
-        Additional arguments passed to `add_modality`.
+        Additional arguments passed to `add_modality`. use_local_field (bool) is also passed
+        to the imager build: if True, the imager uses the experiment's virtual sample.
 
     Returns
     -------
     tuple
-        - Imager: The virtual microscope with the specified modality models. Contains a default sample.
-        - ExperimentParametrisation: The experiment containing the virtual microscope. All other modules are not initialised. This experiment can be further used and tweaked for subsequent analysis or branching workflows.
+        - Imager: The virtual microscope with the specified modality models (and the example modalities
+          of a new experiment).
+        - ExperimentParametrisation: The experiment containing the virtual microscope, with the modules of the
+          default example experiment. This experiment can be further used and tweaked for subsequent analysis or branching workflows.
     """
     if experiment is None:
         experiment = ExperimentParametrisation(random_seed=random_seed)
@@ -2248,7 +2456,15 @@ def image_vsample(
         List of modality names. If provided, overrides the `modality` parameter and adds all listed modalities.
     :param run_simulation : bool, optional
         If True, generates image simulation for each modality set. Default is True.
-    
+    :param save : bool, optional
+        If True, write the images and parameters to the experiment output directory. Default is False.
+    :param random_seed : int, optional
+        Seed of the experiment, for reproducible simulations (used only when vsample is None).
+    :param **kwargs
+        Per-modality settings: {modality_name: dict}, passed to update_modality and
+        set_modality_acq (e.g. dict(exp_time=0.01, nframes=10, lateral_precision=10)).
+        With multimodal, a "modality_template" key sets the template of a new modality name.
+
     ### Parameters for virtual sample generation (see `generate_virtual_sample` for details):
     
     :param structure : str, optional
@@ -2256,7 +2472,9 @@ def image_vsample(
     :param structure_is_path : bool, optional
         Use structure value as absolute path for the PDB/CIF file.
     :param structure_axis_euler: list
-        Specify euler angles for structure central axis orientation with order zyx. For perspective angles the order is [Azimutal, Elevation, Roll]
+        Specify euler angles for structure central axis orientation with order zyx. For perspective angles the order is [Azimuthal, Elevation, Roll]
+    :param structure_global_normal_orientation : str or numpy.ndarray, optional
+        How target normals are assigned (see generate_virtual_sample).
     :param probe_template : str, optional
         Name of probe configuration file (filename). Default is "NHS_ester".
     :param probe_name : str, optional
@@ -2267,6 +2485,8 @@ def image_vsample(
         For target type "Sequence" or "Primary", a string. For "Atom_residue", a dictionary with keys "Atom" and "Residue".
     :param probe_distance_to_epitope : float, optional
         Minimal distance set from epitope and probe paratope.
+    :param probe_steric_hindrance : float, optional
+        Minimum distance between targets bound by the probe.
     :param probe_model : list, optional
         4-letter ID(s) of PDB/CIF model(s).
     :param probe_fluorophore : str, optional
@@ -2276,7 +2496,7 @@ def image_vsample(
     :param probe_conjugation_target_info : any, optional
         Information about the probe conjugation target.
     :param probe_DoL : float, optional
-        Efficiency of conjugation of emitters.
+        Degree of labelling: mean number of fluorophores per probe.
     :param probe_secondary_epitope : str, optional
         Sequence within probe model to be used as epitope for a secondary.
     :param probe_wobble_theta : float, optional
@@ -2288,9 +2508,10 @@ def image_vsample(
     :param structural_integrity_small_cluster : float, optional
         In Å, distance used to group epitopes into multimers.
     :param structural_integrity_large_cluster : float, optional
-        In Å, distance within multimers to consider neighbors.
+        In Å, distance within which multimers are neighbours.
     :param structural_integrity : float, optional
-        Fraction of structural_integrity to model.
+        Fraction of the structure kept, between 0 and 1. Applied only if
+        both cluster distances are also given.
     :param virtual_sample_template : str, optional
         Name of the configuration file for template. Default is "square1x1um_randomised".
     :param sample_dimensions : list, optional
@@ -2299,18 +2520,24 @@ def image_vsample(
         Number of independent copies of a particle to create and distribute.
     :param particle_positions : list, optional
         Relative positions of particles in the field.
+    :param sample_inital_orientation : list of 3 floats, optional
+        Orientation of every particle axis (see set_virtualsample_params).
+    :param orientation_per_particle : list, optional
+        Orientation of each particle (used if random_orientations is False).
     :param random_orientations : bool, optional
         If True, each particle will be randomly assigned a new orientation. Default is False.
-    :param xy_orientations, xz_orientations, yz_orientations : any, optional
-        Orientation parameters for the sample.
-    :param axial_offset : any, optional
-        Axial offset for the sample.
+    :param xy_orientations, xz_orientations, yz_orientations : list of float, optional
+        Angles in degrees to draw plane-wise orientations from (with random_orientations).
+    :param axial_offset : list of float, optional
+        Axial positions to draw each particle's z from.
     :param random_placing : bool, optional
         Define if position in field is random or the center of field. Default is False.
+    :param rotation_per_particle : list, optional
+        Rotation of each particle about its axis (used if random_rotations is False).
     :param random_rotations : bool, optional
         If True, apply random rotations to particles. Default is False.
-    :param rotation_angles : any, optional
-        Rotation angles for the sample.
+    :param rotation_angles : list of float, optional
+        Angles in degrees to draw rotations from.
     :param orientation_tilt_max : float, optional
         Maximum tilt in degrees: each particle axis is drawn uniformly over
         the spherical cap within this angle of sample_inital_orientation
@@ -2321,18 +2548,22 @@ def image_vsample(
         Maximum random offset (nm) of every particle, drawn anew for every
         virtual sample: one value for x and y, or three for x, y and z.
         Default None (no offset).
+    :param expansion_factor : float, optional
+        Isotropic expansion of the virtual sample. Default is 1 (none).
     :param clear_probes : bool, optional
-        If True, default probe parameters will be cleared. Default is False.
+        If True, no probe is added from the single-probe arguments. Default is False.
     :param clear_experiment : bool, optional
         If True, clear the experiment before generating a new sample. Default is False.
-    :param primary_probe, secondary_probe : any, optional
-        Dictionaries for primary and secondary probe configuration.
+    :param primary_probe, secondary_probe : dict, optional
+        add_probe arguments for primary and secondary probes.
+    :param probe_list : list of dict, optional
+        add_probe arguments for each probe (see generate_virtual_sample).
 
     Returns
     -------
     tuple
-        - dict: Image simulations (per modality).
-        - dict: Noiseless image simulations (per modality).
+        - dict: Image simulations ({modality: {channel: array}}); empty if run_simulation is False.
+        - dict: Noiseless image simulations, in the same format.
         - ExperimentParametrisation: The experiment object containing all modules and configuration.
     """
     if vsample is None:
