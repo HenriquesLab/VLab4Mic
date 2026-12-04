@@ -26,6 +26,9 @@ def write_localisation_table(
     """
     Write positions to a ThunderSTORM-style CSV table.
 
+    Columns are id (1-based row number), frame, x [nm], y [nm], z [nm]
+    (rounded to 3 decimals), intensity [photon] and uncertainty [nm].
+
     Parameters
     ----------
     path : str
@@ -33,12 +36,12 @@ def write_localisation_table(
     coordinates : numpy.ndarray
         Nx3 array of x, y, z positions in nm.
     photons : numpy.ndarray or float, optional
-        Photons per position. Empty column if None.
+        Photons per position, or one value for all. Empty cells if None.
     uncertainty : numpy.ndarray or float, optional
         Lateral localisation uncertainty (standard deviation) in nm.
-        Empty column if None (e.g. for true emitter positions).
+        Empty cells if None (e.g. for true emitter positions).
     frame : numpy.ndarray or int, optional
-        Frame of each position (1-based). Default 1.
+        Frame of each position (1-based), or one frame for all. Default 1.
 
     Returns
     -------
@@ -89,7 +92,8 @@ def read_localisation_table(path):
     Returns
     -------
     dict
-        Column name -> numpy array. Empty cells become NaN.
+        Column name (as in the header) -> numpy float array. Empty cells
+        become NaN.
     """
     with open(path, newline="") as handle:
         reader = csv.reader(handle)

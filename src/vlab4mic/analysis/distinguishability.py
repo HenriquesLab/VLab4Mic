@@ -1,12 +1,12 @@
 """Structural distinguishability: how well two candidate structures can be told apart.
 
-Structural distinguishability is the accuracy with which a classifier assigns
-simulated images of two candidate structures to the right class, under
-stated simulation parameters. Each image is reduced to a feature vector, a
-classifier is evaluated by stratified k-fold cross-validation, and the
-out-of-fold scores give the classification accuracy and the area under the
-receiver operating characteristic curve (ROC AUC), with bootstrap intervals
-over realisations. An AUC of 0.5 means the structures cannot be told apart;
+Structural distinguishability is how well a classifier assigns simulated
+images of two candidate structures to the right class, under stated
+simulation parameters, scored as the cross-validated area under the
+receiver operating characteristic curve (ROC AUC). Each image is reduced to
+a feature vector, a classifier is evaluated by stratified k-fold
+cross-validation, and the out-of-fold scores give the ROC AUC and the
+classification accuracy, with bootstrap intervals over realisations. An AUC of 0.5 means the structures cannot be told apart;
 an AUC of 1 means every image is assigned correctly.
 
 The default features ("shape") describe the shape of the particle image
@@ -548,7 +548,8 @@ def feature_metrics(features, fov_nm=None, **kwargs):
     The sweep analysis dataframe then has one row per simulated image and
     one column per feature: a feature table for
     distinguishability_from_features. Each image is measured once, whatever
-    the number of columns.
+    the number of columns. The sweep passes each metric the first frame of
+    the simulated image.
 
     Parameters
     ----------
@@ -560,7 +561,8 @@ def feature_metrics(features, fov_nm=None, **kwargs):
         size of each image. Recommended: image sizes can differ between
         conditions and realisations.
     **kwargs
-        Passed to the feature functions.
+        Passed to the feature functions (each gets only the arguments it
+        accepts).
 
     Returns
     -------
@@ -981,8 +983,9 @@ def distinguishability_from_features(
         "labelling_efficiency"]). Default: one condition, the whole table.
     controls : dict, optional
         {name: features}: also score these features alone, as controls
-        (e.g. {"brightness": "brightness"}), reported as <name>_auc with
-        its interval.
+        (e.g. {"brightness": "brightness"}), reported as <name>_auc,
+        <name>_auc_low and <name>_auc_high (no null control or
+        permutations).
     replicate_column : str, optional
         Column used to order the images of each class (e.g. "Replica"),
         for reproducible folds.
@@ -996,11 +999,13 @@ def distinguishability_from_features(
         Show a progress bar. Default True.
     return_scores : bool, optional
         Also return the out-of-fold scores and labels of every condition.
+        Default False.
 
     Returns
     -------
     pandas.DataFrame
-        One row per condition: the by columns, features, n_a, n_b,
+        One row per condition (conditions with fewer than 2 images of a
+        class are skipped with a warning): the by columns, features, n_a, n_b,
         n_unique_a, n_unique_b, accuracy, accuracy_low, accuracy_high, auc,
         auc_low, auc_high, null_auc, p_value and the control columns.
     dict
@@ -1285,14 +1290,15 @@ def distinguishability_sweep(
         Show a progress bar over the sweep points. Default True.
     **kwargs
         Passed to distinguishability (features, n_splits, n_bootstrap,
-        confidence, classifier, random_state and feature arguments).
+        confidence, classifier, random_state, n_permutations, null_control
+        and feature arguments).
 
     Returns
     -------
     pandas.DataFrame
         One row per sweep point and modality: the swept parameter values,
         modality, channel, n_a, n_b, accuracy, accuracy_low, accuracy_high,
-        auc, auc_low, auc_high, seed_a, seed_b.
+        auc, auc_low, auc_high, null_auc, p_value, seed_a, seed_b.
     matplotlib.figure.Figure
         Only if plot is True, returned as (table, figure).
     """
@@ -1483,6 +1489,31 @@ def group_dataframes_1value(dataframe1, dataframe2,
                              main_category="modality_name",
                              param_name_1="labelling_efficiency",
                              metric_name = "image_aspect_ratio"):
+    """
+    Distinguishability of two sweep dataframes from one metric column.
+
+    For every value of main_category and of param_name_1 (values taken
+    from dataframe1), the metric_name values of the two dataframes are
+    scored with distinguishability_from_dataframes (default options).
+
+    Parameters
+    ----------
+    dataframe1, dataframe2 : pandas.DataFrame
+        Sweep analysis dataframes of structure A and of structure B.
+    main_category : str, optional
+        Column of the first grouping. Default "modality_name".
+    param_name_1 : str, optional
+        Column of the second grouping. Default "labelling_efficiency".
+    metric_name : str, optional
+        Column used as the single feature. Default "image_aspect_ratio".
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per group: modality (the main_category value), metric_used,
+        n_a, n_b, accuracy, accuracy_low, accuracy_high, auc, auc_low,
+        auc_high and the param_name_1 value.
+    """
     rows = []
     main_category_values = list(dataframe1[main_category].unique())
     for category_value in main_category_values:

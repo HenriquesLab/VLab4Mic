@@ -10,7 +10,10 @@ def builder_format(
     **kwargs,
 ):
     """
-    targets is a dictionary with at least two keys: "coordinates" and "normals"
+    Pack the inputs of a particle (instance) builder into a dictionary.
+
+    targets is a dictionary with at least two keys: "coordinates" and
+    "normals". Extra keyword arguments are added as entries.
     """
     instance_builder = dict(
         targets=targets,
@@ -34,6 +37,13 @@ def label_builder_format(
     wobble_theta = None,
     **kwargs,
 ):
+    """
+    Pack the parameters of a label into a dictionary.
+
+    If target_info is empty, only label_id, fluorophore_id and
+    labelling_efficiency are kept; otherwise target_info, as_linker,
+    enable_wobble, wobble_theta and any extra keyword arguments are added.
+    """
     if target_info:
         label_info = dict(
             label_id=label_id,
@@ -56,5 +66,6 @@ def label_builder_format(
 
 
 def struct_params_format(struct_ID=None, title=None, labels=list(["<None>"])):
+    """Return the structure parameters as a dict with keys id, title and labels."""
     structure_params = dict(id=struct_ID, title=title, labels=labels)
     return structure_params

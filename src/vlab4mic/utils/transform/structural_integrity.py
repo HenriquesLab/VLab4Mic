@@ -7,6 +7,7 @@ import scipy
 
 
 def remove_items_fromlist(test_list, item):
+    """Return test_list without any occurrence of item."""
     # using list comprehension to perform the task
     res = [i for i in test_list if i != item]
     return res
@@ -18,8 +19,20 @@ def ids2delete2(xmer_id, tree, neigh, upbound):
     """
     Propose subunits to remove around one subunit.
 
-    Queries the neighbours of xmer_id within upbound (at most neigh) and
-    removes a random number of them, always including xmer_id itself.
+    Queries the neighbours of xmer_id within upbound (at most neigh,
+    xmer_id included) and removes a random number of them, always including
+    xmer_id itself.
+
+    Parameters
+    ----------
+    xmer_id : int
+        Index of the subunit in tree.
+    tree : scipy.spatial.cKDTree
+        Tree of subunit centres.
+    neigh : int
+        Maximum number of neighbours queried.
+    upbound : float
+        Neighbour distance.
 
     Returns
     -------
@@ -85,6 +98,19 @@ def reachable_subunits(start_id, tree, neighbors, upbound):
 
 
 def xmer_ids_remove(xmer0_id, tree, percentageoff, neighbors, upbound):
+    """
+    Propose subunits to remove by a random walk from xmer0_id.
+
+    Neighbouring subunits (see ids2delete2) are removed around a randomly
+    chosen subunit already removed, until floor(percentageoff * number of
+    subunits) are removed. If fewer subunits are reachable, all reachable
+    subunits are returned.
+
+    Returns
+    -------
+    list of int
+        Subunit IDs to remove.
+    """
     totalpoints = tree.data.shape[0]
     print("total emitters", totalpoints)
     total2remove = np.floor(totalpoints * percentageoff)
@@ -106,7 +132,8 @@ def xmer_ids_remove(xmer0_id, tree, percentageoff, neighbors, upbound):
             break
         tmp = ids2delete2(id_query, tree, neighbors, upbound)
         if totalpoints in tmp:  # total points would be an out of bound index
-            # and it is added when quering the kdTree if the nearest neighbor is
+            # (ids2delete2 already filters it; kept as a safeguard)
+            # and it is added when querying the kdTree if the nearest neighbor is
             # outside the dist_upper_bound # https://github.com/scipy/scipy/issues/3210
             # print("before removing in tmp: ", tmp)
             tmp = remove_items_fromlist(
@@ -125,6 +152,7 @@ def xmer_ids_remove(xmer0_id, tree, percentageoff, neighbors, upbound):
 
 
 def notin_logical_list(V, integers_to_check):
+    """Return a list of bools, True where an element of V is not in integers_to_check."""
     # for V, we want to exclude all occurrences of integers_to_check
     # and it returns a logical vector indicating "False" for indices
     # in V where an element of integers_to_check appear
@@ -195,8 +223,44 @@ def xmersubset_byclustering(
     return_ids=False,
 ):
     """
-    Model structural integrity by nearest neighbors of the emitters and clustering
+    Remove subunits of a structure to model partial disassembly.
 
+    Epitopes are grouped into subunits with DBSCAN (eps1). Subunits are
+    removed by a random walk from a fracture subunit (see xmer_ids_remove),
+    and any group of remaining subunits disconnected from the largest one
+    (DBSCAN, eps2) is removed too. Up to 50 trials are made; the first one
+    keeping within 5% of the requested number of epitopes is used,
+    otherwise the closest one, with a warning.
+
+    Parameters
+    ----------
+    epitopes_coords : numpy.ndarray
+        Nx3 array of epitope coordinates.
+    d_cluster_params : dict
+        eps1 and minsamples1 (grouping epitopes into subunits), eps2 and
+        minsamples2 (connectivity of the remaining subunits).
+    fracture : int, optional
+        Index of the subunit where removal starts; -24 picks one at random
+        on each trial. Default is -24.
+    deg_dissasembly : float, optional
+        Fraction of the structure removed (0: none, 1: all). Default is 0.5.
+    xmer_neigh_distance : float, optional
+        Distance within which subunits are neighbours during removal, in
+        the units of epitopes_coords (Å by default). Default is 100.
+    return_ids : bool, optional
+        If True, return a boolean mask instead of coordinates. Default is
+        False.
+
+    Returns
+    -------
+    list of bool or numpy.ndarray
+        Mask of the epitopes kept (return_ids True), or their coordinates.
+
+    Raises
+    ------
+    ValueError
+        If the epitopes form fewer than 2 subunits, or every trial removes
+        every subunit.
     """
     default_true = [True] * epitopes_coords.shape[0]
     if deg_dissasembly == 0:

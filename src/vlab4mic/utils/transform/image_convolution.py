@@ -10,27 +10,28 @@ import copy
 # keep
 def convolve3D(voxelated_field, psf, method="fft"):
     """
-    psf is the 3D superpixelated psf.
-    The pixelsize of both psf and voxelated field must be equal
-    psf is also assumed to be centered
+    Convolve a voxelised field with a 3D PSF (scipy convolve, mode "same").
+
+    The voxel sizes of psf and voxelated_field must be equal and psf is
+    assumed to be centred. method is "fft" (default), "direct" or "auto".
     """
     result = convolve(voxelated_field, psf, mode="same", method=method)
     return result
 
 
 """
-Section: convolve in 3D, use zrange to get emitter that are to be considered
+Section: convolve in 3D, use zrange to get the emitters to be considered
 """
 
 
 # keep
 def voxelate_points_withrange(coordinates, bin_pixelsize, ranges):
     """
-    ideally, this calculation is done in nm scale
-    all variables are assumed to have the same dimensions
-    pixelsize refers to the detection
-    imsize, in pixels, are the number of pixel per dimensions
-    bin_pixelsize is the voxel size of the data after binning
+    3D histogram of coordinates in cubic voxels of side bin_pixelsize.
+
+    Voxels start at the lower limit of each range (one (min, max) pair per
+    axis, XYZ); the grid is extended to cover the whole range. All lengths
+    share the same unit (ideally nm). Returns the histogram.
     """
 
     # voxels of exactly bin_pixelsize from the lower limit of each range;
@@ -51,14 +52,17 @@ def voxelize_active_fluorophores_withrange(
     coordinates, photons_in_frame, ranges, bin_pixelsize
 ):
     """
-    - photons_in_frame: is a vector with correspondance 1-1 with the emitters
-        coordinates and contains the amount of photons emited in the time frame
-    - Coordinates: is a numpy array of shape Nx3, being N the number of
+    Voxelise the emitters that emit in a frame, weighted by their photons.
+
+    - coordinates: numpy array of shape Nx3, N being the number of
         emitters
-    - range: is a list of 3 elemtns, one per dimension (XYZ in that order),
-        each entry is a tuple of 2 elements stating
-        the minimum and maximum absolute value that will be used to create
-        the discrete field
+    - photons_in_frame: integer vector, one entry per emitter, with the
+        photons emitted in the frame
+    - ranges: list of 3 (min, max) pairs, one per dimension (XYZ), that
+        delimit the discrete field
+    - bin_pixelsize: voxel side (see voxelate_points_withrange)
+
+    Returns the 3D histogram of photons.
     """
     activated = photons_in_frame > 0
     activated_coordinates = coordinates[activated, :]
@@ -109,6 +113,11 @@ def frame_by_volume_convolution(
     If render_record (list) is given with render_sigma_xy, True is appended
     when the Gaussian filter is applied and False when the voxel is left
     unchanged (kernel of 0 or no photons in the frame).
+
+    bin_size is the side of the cubic voxels. as_mask returns the voxelised
+    emitters summed over all slices; activation_only returns the voxelised
+    emitters without convolution or projection. With asframe False the
+    (convolved or rendered) volume is returned instead of the projection.
 
     projection_depth is in units of slices. All units are in the same scale,
     except image dimensions.
@@ -213,6 +222,12 @@ def generate_frames_volume_convolution(
     being convolved with the PSF (see frame_by_volume_convolution); if
     render_record (list) is also given, it gets one entry per frame telling
     whether the Gaussian filter was applied.
+
+    With asframes True, returns an array (frames, x, y) binned to the
+    detector pixel size (field_pixelsizeXY, field_size). With asframes
+    False, returns a list with one 3D volume per frame at the PSF voxel
+    size (only voxelised if activation_only); render_sigma_xy and as_mask
+    are then not used.
     """
     if asframes:
         cframes = []
@@ -430,6 +445,24 @@ def generate_frames_projection_conv_optimised2(
     psf_pixelsizeXY: float,
     **kwargs,
 ):
+    """
+    Generate frames by the 2D lookup method.
+
+    Each emitter is convolved once with the PSF slice at its depth
+    (create_convolved_emitters_list); each frame is the sum of these
+    profiles weighted by the photons of the frame, then binned to the
+    detector pixel size. Other keyword arguments (e.g. render_sigma_xy)
+    are ignored.
+
+    Returns
+    -------
+    convolved_emitters : numpy.ndarray
+        Single-emitter profiles at the PSF pixel size.
+    frames : numpy.ndarray
+        Frames at the PSF pixel size.
+    binned_frames : numpy.ndarray
+        Frames at the detector pixel size.
+    """
     conv_data = _prepare_data_4convolutions(
         field_coordinates,
         field_size,
@@ -451,6 +484,7 @@ def generate_frames_projection_conv_optimised2(
 
 # keep
 def construct_frames(convolved_emitters_list, nframes, photons_frames, **kwargs):
+    """Build each frame from the single-emitter profiles (see merge_emissions_lookup)."""
     print("constructing frames")
     timeserie = []
     for f in tqdm(range(int(nframes))):
@@ -464,6 +498,7 @@ def construct_frames(convolved_emitters_list, nframes, photons_frames, **kwargs)
 
 # keep
 def bin_timeseries(timeseires, currentpixelsizes, newpixelsizes, field_size, **kwargs):
+    """Bin a (t, x, y) stack to the detector pixel size (see lateral_binning_stack)."""
     # field_size is equivalent to image size
     # assumes the stack has dimensions tXY
     print(
@@ -487,7 +522,7 @@ def create_convolved_emitters_list(
     field_zfocus,
     **kwargs,
 ):
-    """ """
+    """Unit-photon image of each emitter (see single_emitter_convolved_lookup)."""
     print("Calculating single-emitter profile")
     convolved_emitters_list = []
     for em in tqdm(range(n_emitters)):
@@ -519,13 +554,16 @@ def single_emitter_convolved_lookup(
     **kwargs,
 ):
     """
-    coordinate has to have shape (1,3)
+    Image of a single emitter with one photon.
 
+    The emitter is voxelised and its slice convolved (2D) with the PSF
+    slice at the same distance from focus. coordinate has to have shape
+    (1, 3), and field_zfocus must fall on a z bin edge.
     """
     discrete_emitter_volume, edges = discretise_field_xyz(
         coordinate, bin_pixelsizes_xyz, ranges_xyz
     )
-    # wchich slice contains the emitter
+    # which slice contains the emitter
     where_ = np.where(discrete_emitter_volume > 0)
     slice_of_emiter = where_[2][0]
     # which slice on the discrete version corresponds to the focus
@@ -544,11 +582,8 @@ def single_emitter_convolved_lookup(
 # keep
 def merge_emissions_lookup(photons_in_frame_vect, convolved_emitters_list):
     """
-    This method will take the pre-calculated emittsion profile
-    from each isolated emitter in the field
-    and according to the photon vector will combine the
-    emission from the active emitters and its corresponding
-    photon flux at that frame
+    Sum the pre-calculated profile of each emitter, weighted by its
+    photons in the frame. Returns a single image (zeros if no photons).
     """
     # exception if there are no activated emitters in frame
     total_photons_frame = np.sum(photons_in_frame_vect)

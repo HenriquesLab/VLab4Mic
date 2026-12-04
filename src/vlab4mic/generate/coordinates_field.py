@@ -163,16 +163,34 @@ class Field:
         """
         Create a minimal field with a specified number of molecules and placement options.
 
+        Positions are set here; orientations, rotations and labelling are
+        applied when molecules are created (create_molecules_from_InstanceObject).
+
         Parameters
         ----------
         nmolecules : int, optional
-            Number of molecules to place in the field. Default is 1.
+            Number of molecules to place in the field. Default is 1. More
+            than 1 always uses random placing.
         random_placing : bool, optional
             If True, place molecules randomly. Default is False.
         random_orientations : bool, optional
-            If True, assign random orientations to molecules. Default is False.
+            If True, assign random orientations to molecules (see
+            generate_random_orientations). Default is False.
+        random_rotations : bool, optional
+            If True, assign random rotations about the molecule axis (see
+            initialise_random_rotations). Default is False.
+        random_seed : int, optional
+            Seed for the field generator (see set_random_seed).
         **kwargs
-            Additional parameters for field creation.
+            Optional: relative_positions (overrides nmolecules and random
+            placing), minimal_distance, sample_dimensions,
+            position_jitter_nm (see jitter_positions),
+            sample_inital_orientation (axis of every molecule, or the base
+            axis for orientation_tilt_max), orientation_tilt_max (degrees;
+            see generate_random_orientations), xy_orientations,
+            xz_orientations, yz_orientations, orientation_per_particle,
+            rotation_angles, rotation_per_particle and axial_offset (list of
+            z positions to draw from).
         """
         fluo_name = "AF647"
         if random_seed is not None:
@@ -313,6 +331,10 @@ class Field:
         """
         Set a molecule parameter.
 
+        "orientation_per_particle" and "rotation_per_particle" are stored as
+        "orientations" and "rotations" if their length equals the number of
+        molecules.
+
         Parameters
         ----------
         parameter : str
@@ -357,8 +379,10 @@ class Field:
             Whether to use random orientations.
         random_rotations : bool
             Whether to use random rotations.
+        random_seed : int, optional
+            Seed for the field generator (see set_random_seed).
         **kwargs
-            Additional molecule parameters.
+            Additional molecule parameters, stored as given.
         """
         # self.change_number_of_molecules(nMolecules)
         self.set_molecule_param("nMolecules", nMolecules)
@@ -386,6 +410,15 @@ class Field:
     def generate_random_positions(self, random_seed=None):
         """
         Generate random positions for molecules within the field, optionally enforcing a minimal distance.
+
+        Relative positions are drawn uniformly in [0, 1) along each axis.
+        Without a minimal distance, absolute positions are computed too
+        (see _gen_abs_from_rel_positions).
+
+        Parameters
+        ----------
+        random_seed : int, optional
+            Seed for the field generator (see set_random_seed).
         """
         npositions = self.get_molecule_param("nMolecules")
         print(f"nmolecules: {npositions}")
@@ -446,6 +479,9 @@ class Field:
     def randomise_axial_position(self, random_seed=None):
         """
         Assign each molecule an axial position drawn from axial_offset.
+
+        The z of each absolute position is replaced by a value drawn with
+        replacement from the axial_offset list, plus z_offset.
 
         Parameters
         ----------
@@ -548,6 +584,16 @@ class Field:
     def initialise_random_rotations(self, rotation_angles: list = None, random_seed=None):
         """
         Generate random rotations around central axis for all molecules in the field.
+
+        Angles, in degrees, are drawn from the rotation_angles attribute
+        or, if it is None, as integers in [0, 360).
+
+        Parameters
+        ----------
+        rotation_angles : list, optional
+            Not used; set the rotation_angles attribute instead.
+        random_seed : int, optional
+            Seed for the field generator (see set_random_seed).
         """
         nrotations = self.get_molecule_param("nMolecules")
         rng = self._rng_for(random_seed)
@@ -694,10 +740,19 @@ class Field:
         """
         Create molecules in the field from a prototype instance.
 
+        The prototype is copied and converted to the field scale. The
+        minimal distance between molecules is raised to at least the
+        particle radial hindrance, positions are (re)generated, and fewer
+        molecules are created if fewer positions fit. Each molecule is then
+        given its orientation and rotation and relabelled independently, so
+        every particle is a different labelling realisation.
+
         Parameters
         ----------
         InstancePrototype : LabeledInstance
-            Prototype instance to copy for each molecule.
+            Prototype instance to copy for each molecule (not modified).
+        random_seed : int, optional
+            Seed for the field generator (see set_random_seed).
         """
         reps = self.get_molecule_param("nMolecules")
         particle_copy = copy.deepcopy(InstancePrototype)
@@ -771,7 +826,7 @@ class Field:
 
     def relabel_molecules(self):
         """
-        Regenerate and rescale all molecules in the field.
+        Draw a new labelling realisation for every molecule in the field.
         """
         if self.molecules:
             for mol in self.molecules:
@@ -794,6 +849,9 @@ class Field:
     def reorient_molecules(self):
         """
         Reorient each molecule in the field according to its assigned orientation.
+
+        Uses the "orientations" axes if set, otherwise the (xy, xz, yz)
+        angles of "orientations_planewise"; does nothing if neither is set.
         """
         if self.get_molecule_param("orientations") is not None:
             for mol, ori in zip(
@@ -810,7 +868,7 @@ class Field:
     
     def rotate_molecules(self):
         """
-        Rotate each molecule in the field according to its assigned angle of rotation.
+        Rotate each molecule about its axis by its assigned angle (degrees).
         """
         if self.get_molecule_param("rotations") is not None:
             for mol, angle_degree in zip(
@@ -839,6 +897,11 @@ class Field:
             If True, relocate molecules to their absolute positions. Default is True.
         reorient : bool, optional
             If True, reorient molecules. Default is True.
+        rotate : bool, optional
+            If True, rotate molecules about their axis. Default is True.
+
+        Without molecules, the molecule positions are used as emitters of a
+        default "AF647" fluorophore.
         """
         if self.molecules:
             # verify absolute positions exist
@@ -866,7 +929,8 @@ class Field:
 
     def _construct_channels_by_fluorophores(self):
         """
-        Group all emitter positions by fluorophore species.
+        Group all emitter positions by fluorophore species (stored in
+        fluorophre_emitters).
         """
         nmolecules = self.get_molecule_param("nMolecules")
         if nmolecules == 0:
@@ -935,7 +999,7 @@ class Field:
         **kwargs,
     ):
         """
-        Visualize the field and emitters in 3D.
+        Visualise the field and emitters in 3D.
 
         Parameters
         ----------
@@ -944,14 +1008,28 @@ class Field:
         view_init : list of int, optional
             Initial view angles [elev, azim, roll]. Default is [30, 0, 0].
         initial_pos : bool, optional
-            If True, show initial positions. Default is True.
+            If True, show the molecule positions. Default is True.
         return_fig : bool, optional
             If True, return the matplotlib figure. Default is False.
+        axesoff : bool, optional
+            If True, hide axes. Default is False.
+        axis_object : matplotlib 3D axis, optional
+            Axis to plot on; if given, it is returned.
+        zoom_in : float, optional
+            Fraction of the field size to remove from the plotted plane,
+            used only between 0.2 and 1.
+        emitters_plotsize : float, optional
+            Marker size of the emitters.
+        initial_pos_plotsize : float, optional
+            Marker size of the molecule positions. Default is 1.
+        **kwargs
+            Passed to plot_surface for the field plane.
 
         Returns
         -------
-        matplotlib.figure.Figure or None
-            The figure if return_fig is True, otherwise None.
+        matplotlib 3D axis, matplotlib.figure.Figure or None
+            The axis if axis_object is given, else the figure if return_fig
+            is True, otherwise None.
         """
         dimension_sizes = copy.copy(self.get_field_param("dimension_sizes"))
         if zoom_in and zoom_in > 0.2 and zoom_in < 1:
@@ -1032,6 +1110,10 @@ class Field:
         """
         Expand the field isotropically by a given factor.
 
+        Emitter coordinates are multiplied by factor about the point at
+        relative position fov_relative_ref_pt_xy (default [0.5, 0.5, 0.01]);
+        the scale is not changed.
+
         Parameters
         ----------
         factor : float
@@ -1075,7 +1157,9 @@ class Field:
         Returns
         -------
         dict
-            Dictionary containing field emitters, scale, sizes, plotting parameters, and reference point.
+            Dictionary containing field emitters, scale, sizes, plotting
+            parameters, reference point, particle positions and particle
+            size (the minimal distance between molecules).
         """
         if self.fluorophre_emitters is None:
             self.construct_static_field()
@@ -1116,10 +1200,15 @@ def create_min_field(
         If True, place particles randomly. Default is False.
     random_orientations : bool, optional
         If True, assign random orientations to particles. Default is False.
+    random_rotations : bool, optional
+        If True, assign random rotations about the particle axis. Default
+        is False.
     prints : bool, optional
         If True, print debug information. Default is False.
+    random_seed : int, optional
+        Seed for the field generator.
     **kwargs
-        Additional parameters for field creation.
+        Passed to Field.create_minimal_field.
 
     Returns
     -------
@@ -1155,17 +1244,25 @@ def gen_positions_from_image(
         Input image.
     mode : str, optional
         Mode for position extraction ("mask" or "localmaxima"). Default is "mask".
-    pixelsize : float, optional
-        Size of a pixel.
+    pixelsize : float
+        Size of a pixel (required).
+    min_distance : float, optional
+        Minimum distance between positions, in the units of pixelsize.
+        Default is None (1 pixel).
+    elevation_img : numpy.ndarray, optional
+        Image giving the relative z at each pixel. Default is None (z = 0).
+    normalise_elevation : bool, optional
+        Divide elevation_img by its maximum first. Default is True.
     **kwargs
-        Additional parameters for position extraction.
+        npositions (mask mode, default 1); background, sigma and threshold
+        (localmaxima mode); others are passed to local_maxima_positions.
 
     Returns
     -------
     xyz_relative : list
         List of relative positions.
     image_physical_size : numpy.ndarray
-        Physical size of the image.
+        Physical size of the image along its first two axes.
     """
     if min_distance is None:
         min_distance = 1

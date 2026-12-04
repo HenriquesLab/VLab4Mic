@@ -4,6 +4,7 @@ from scipy.spatial.transform import Rotation as R
 
 # # Rodrigues Rotation
 def rotate_point(point, axis, angle):
+    """Rotate a point about an axis through the origin by angle (radians)."""
     ## implements the Rodrigues' rotation formula
     cos_theta = np.cos(angle)
     sin_theta = np.sin(angle)
@@ -14,6 +15,7 @@ def rotate_point(point, axis, angle):
 
 
 def rotate_set(points, axi, angl):
+    """Rotate each point about axis axi through the origin by angl (radians)."""
     rotated_pts = []
     for pt in range(len(points)):
         rotated_pts.append(rotate_point(points[pt], axi, angl))
@@ -37,11 +39,11 @@ def labeling_reorient_set(label_points, piv_id, intern_axis_id, direction, end_p
     # pts are the points to reorient
     # piv_id is the pivot index that will be use to reorient pts
     # intern_axis_id is an index for the other point
-    # in pts that will define its internal axix of rotation
+    # in pts that will define its internal axis of rotation
     # this also dictates the orientation of the internal axis so that
     # direction sets the new direction all the points need to
     # follow relative to its internal axis
-    # ref is the reference point for overall traslation of pts
+    # ref is the reference point for overall translation of pts
     # Translate towards the origin
     # translated_origin, displacement = displace_set2(pts,piv_id,[0,0,0])
     """
@@ -96,6 +98,11 @@ def labeling_reorient_set(label_points, piv_id, intern_axis_id, direction, end_p
 def transform_displace_set(
     points, external_reference, end_point
 ):  # previously displace_set_3
+    """
+    Translate points so that external_reference moves to end_point.
+
+    Returns the translated points and the translation vector.
+    """
     # points are the set of points to displace
     # external_reference is the reference point
     # that usually is inside the cloud of points
@@ -134,11 +141,30 @@ def rotate_pts_by_vector(pts, current_vector, new_vector, pts_referece_center):
 # and takes the labeling entity generated with gen_labeling_entity
 def decorate_epitopes_normals(normals_ft_epitopes, labeling_entity, dol:int = None, **kwargs):
     """
-    labeling_entity is assumed to have the pivot and the axis orientation
-    as the first two points, only after that are defined the actual emitters
-    they will be removed after decorating the epitopes
+    Place a copy of a labelling entity on each epitope.
 
-    output: the new positioned emitters without pivots
+    labeling_entity is assumed to have the pivot and the axis point as its
+    first two points, followed by the emitters; pivot and axis point are
+    removed after placement.
+
+    Parameters
+    ----------
+    normals_ft_epitopes : array-like
+        Pair (normals, epitope positions), one entry per epitope.
+    labeling_entity : numpy.ndarray
+        Pivot, axis point and emitters of the entity.
+    dol : float, optional
+        Degree of labelling. If given, each probe gets a Poisson number of
+        fluorophores with mean dol (all of them if the draw exceeds the
+        number available, chosen at random otherwise); probes drawing 0
+        are dropped. Default None (all fluorophores kept).
+
+    Returns
+    -------
+    emitters : numpy.ndarray
+        Nx3 positions of the placed emitters.
+    normals : list
+        Normal of each placed probe.
     """
     labeling_entity_copy = copy.copy(labeling_entity)
     pivot_reference_index = 0
@@ -190,9 +216,10 @@ def decorate_epitopes_normals(normals_ft_epitopes, labeling_entity, dol:int = No
 
 def cleanup_labeling_entities(labels_on_epitopes):
     """
-    after repositioning and reotienting labels the list of labels
-    is assumed to contain pivot and axis point on positions 0 and 1
-    THis method removes those leaving only the true emitters
+    Stack the emitters of placed labels, dropping pivot and axis point.
+
+    Each label is assumed to have the pivot and axis point at positions 0
+    and 1. Returns an Nx3 array (empty if there are no labels).
     """
     n_epitopes = len(labels_on_epitopes)
     if n_epitopes == 0:
@@ -229,8 +256,8 @@ def planar_rotation(points, points_reference, unitary_vector_of_rotation, theta)
 
     Returns
     -------
-    numpy.ndarray or None
-        Emitter coordinates or None if not found.
+    numpy.ndarray
+        Rotated points (Nx3).
     """
     translated_origin, displacement = transform_displace_set(
         points, points_reference, np.array([0, 0, 0])
@@ -243,12 +270,12 @@ def planar_rotation(points, points_reference, unitary_vector_of_rotation, theta)
   
 def apply_euler_rotation(vector, phi=0, theta=0, psi=0, order = "zyx", reset_orientation=False, **kwargs):
     """
-    Rotations are extrinsic.
+    Rotate vector(s) by Euler angles, in degrees (scipy Rotation).
 
-    
-    theta: rotation around x axis in degrees
-    phi: rotation around z axis in degrees
-    psi: rotation around y axis in degrees
+    phi, theta and psi are the angles about the first, second and third
+    axes of order. Lowercase order (default "zyx") gives extrinsic
+    rotations: phi about z, theta about y, psi about x.
+    reset_orientation is not used. Returns the rotated vector(s).
     """
     combined_R = R.from_euler(order, [phi,theta, psi], degrees=True)
     new_vector = combined_R.apply(vector)

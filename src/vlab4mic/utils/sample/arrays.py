@@ -103,6 +103,11 @@ def sample_epitopes_sterically(epitopes, min_distance, p=1):
 
 
 def sample_array(array, fraction=1):
+    """
+    Randomly keep a fraction of the rows of an Nx3 array, without replacement.
+
+    Returns the array unchanged if fraction is 1.
+    """
     # assumes array has shape Nx3, so it will sample rows
     if fraction < 1:
         size = array.shape[0]
@@ -158,6 +163,11 @@ def binomial_epitope_sampling(epitopes, p=1, normals=None, min_distance=0.0):
         return subset_epitopes, n_epitopes, subset_normals
 
 def get_random_pixels(binary_image, num_pixels=3, min_distance=2):
+    """
+    Pick up to num_pixels random positive pixels at least min_distance apart.
+
+    Returns a list of pixel index arrays (fewer if not enough pixels qualify).
+    """
     # Find indices of all positive pixels (value = 1)
     positive_pixels = np.argwhere(binary_image > 0)
     selected_pixels = []
