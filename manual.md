@@ -90,7 +90,8 @@ pip install vlab4mic "vlab4micjupyter[local]"
 On first use, VLab4Mic may download required PDB/CIF structure files. These
 runtime files are stored in your user folder at `~/.vlab4mic/structures`, not in
 the installed Python package directory. Set `VLAB4MIC_STRUCTURE_DIR` to use a
-different cache location.
+different cache location. Results are saved to `~/vlab4mic_outputs` by default;
+set `VLAB4MIC_OUTPUT_DIR` to save them elsewhere.
 
 ### Step 3️⃣: Launch Jupyter Lab
 

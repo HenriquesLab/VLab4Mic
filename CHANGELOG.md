@@ -12,6 +12,7 @@ Revision release. Model corrections and new analyses requested in the
 review of the manuscript. The version number moves from 0.1.1 to 1.1.0.
 
 ### Added
+- `VLAB4MIC_OUTPUT_DIR` environment variable to set the output directory (default `~/vlab4mic_outputs`).
 - `run_replicates`: N independent realisations at fixed parameters, with
   images, emitter and localisation positions.
 - `vlab4mic.analysis.distinguishability`: structural distinguishability of

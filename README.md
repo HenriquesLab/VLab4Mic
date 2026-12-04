@@ -131,7 +131,8 @@ Installation time depends on your hardware and internet connection, but should t
 
 VLab4Mic downloads required PDB/CIF structure files on first use and stores them
 in your user folder at `~/.vlab4mic/structures`. To use a different location,
-set `VLAB4MIC_STRUCTURE_DIR` before running VLab4Mic.
+set `VLAB4MIC_STRUCTURE_DIR` before running VLab4Mic. Results are saved to
+`~/vlab4mic_outputs` unless `VLAB4MIC_OUTPUT_DIR` is set.
 
 ---
 

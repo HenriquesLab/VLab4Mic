@@ -34,7 +34,10 @@ import sys
 from datetime import datetime
 
 IN_COLAB = "google.colab" in sys.modules
-if IN_COLAB:
+if os.environ.get("VLAB4MIC_OUTPUT_DIR"):
+    # set by the user, e.g. by generate_figures.py to collect the article figures
+    output_path = Path(os.environ["VLAB4MIC_OUTPUT_DIR"]).expanduser()
+elif IN_COLAB:
     output_path = "/content/vlab4mic_outputs"
 else:
     output_path = Path.home() / "vlab4mic_outputs"
