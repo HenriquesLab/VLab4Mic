@@ -3,6 +3,7 @@ Combined STED and SMLM VLab4Mic simulations: NUP96 with Nanobody probe, 4 DoL, v
 
 Runs four experiments (STED 50%, STED 100%, SMLM 50%, SMLM 100%) and immediately
 post-processes the resulting CSVs into 2D accumulation maps (.npy + .tif).
+STED experiments are further processed through pysted to simulate realistic STED imaging.
 
 Hardcoded parameters - no YAML loading required.
 
@@ -18,6 +19,8 @@ from pathlib import Path
 import tifffile
 import numpy as np
 import pandas as pd
+import scipy.constants
+from pysted import base
 from vlab4mic.experiments import image_vsample
 from vlab4mic.utils.io.localisation_table import write_localisation_table
 
@@ -64,7 +67,7 @@ STED_PSF_PARAMS = {
 STED_DETECTOR_PIXELSIZE = 0.01
 
 # STED Acquisition parameters
-STED_ACQUISITION_PARAMS = {"exp_time": 0.005, "nframes": 1, "noise": True}
+STED_ACQUISITION_PARAMS = {"exp_time": 0.05, "nframes": 100, "noise": True}
 
 # STED post-processing pixel size for accumulation maps
 STED_NPY_PIXELSIZE_NM = 10
@@ -87,7 +90,7 @@ SMLM_PSF_PARAMS = {
 SMLM_DETECTOR_PIXELSIZE = 0.002
 
 # SMLM Acquisition parameters
-SMLM_ACQUISITION_PARAMS = {"exp_time": 0.005, "nframes": 1, "noise": True}
+SMLM_ACQUISITION_PARAMS = {"exp_time": 0.05, "nframes": 1, "noise": True}
 
 # SMLM post-processing pixel size for accumulation maps
 SMLM_NPY_PIXELSIZE_NM = 2
@@ -98,6 +101,24 @@ SMLM_NPY_PIXELSIZE_NM = 2
 
 # Fixed field of view matching simulation FOV (no padding)
 FOV_NM = 1000  # Matches SAMPLE_DIMENSIONS XY
+
+# ============================================================================
+# PYSTED MICROSCOPE PARAMETERS
+# ============================================================================
+
+PYSTED_PDT = 100e-6
+PYSTED_P_EX = 50e-6
+PYSTED_P_STED = 250e-3
+PYSTED_PIXELSIZE = 10e-9
+PYSTED_DPXSZ = 10e-9
+PYSTED_FLUOROPHORE = "atto647"
+PYSTED_NOISE = True
+PYSTED_BACKGROUND = 0
+PYSTED_DARKCOUNT = 0
+PYSTED_PCEF = 0.1
+PYSTED_PDEF = 0.5
+PYSTED_BLEACH = True
+PYSTED_NUM_FRAMES = 100
 
 
 # ============================================================================
@@ -180,6 +201,196 @@ def csv_to_npy(csv_path, pixelsize_nm=10, fov_nm=1000, save_tiff=True):
     return results
 
 
+def run_pysted_on_datamap(datamap_path, output_dir, output_stem):
+    """
+    Run pysted STED simulation on a 2D datamap (.npy file).
+
+    Args:
+        datamap_path: Path to the .npy datamap file
+        output_dir: Output directory for results
+        output_stem: Output file stem (without extension)
+    """
+    datamap_path = Path(datamap_path)
+    output_dir = Path(output_dir)
+
+    # Set random seed for reproducible photobleaching
+    np.random.seed(RANDOM_SEED)
+
+    # Determine if this is 50% or 100% LE from the filename
+    is_50_le = "50pcLE" in str(datamap_path)
+
+    # Vary parameters based on labelling efficiency
+    if is_50_le:
+        num_frames = 1
+        bleach_enabled = True
+        print(f"\n  Running pysted on {datamap_path.name} (50% LE: 1 frame with bleaching)...")
+    else:
+        num_frames = PYSTED_NUM_FRAMES
+        bleach_enabled = PYSTED_BLEACH
+        print(f"\n  Running pysted on {datamap_path.name} (100% LE: {num_frames} frames with bleaching)...")
+
+    # Load datamap
+    datamap_array = np.load(datamap_path)
+    frame_shape = datamap_array.shape
+
+    # Determine wavelengths based on fluorophore
+    if PYSTED_FLUOROPHORE.lower() == "atto647":
+        # ATTO 647N (635/750 STED)
+        fluophore_params = {
+            "lambda_": 665e-9,
+            "qy": 0.65,
+            "sigma_abs": {635: 1.0e-20, 750: 3.5e-25},
+            "sigma_ste": {750: 4.8e-22},
+            "sigma_tri": 1e-21,
+            "tau": 3.5e-9,
+            "tau_vib": 1.0e-12,
+            "tau_tri": 25e-6,
+            "phy_react": {635: 1e-8, 750: 1e-12},
+            "k_isc": 1.45,
+        }
+        exc_wavelength = 635e-9
+        sted_wavelength = 750e-9
+    else:
+        # EGFP (488/575 STED)
+        fluophore_params = {
+            "lambda_": 535e-9,
+            "qy": 0.6,
+            "sigma_abs": {488: 1.15e-20, 575: 6e-21},
+            "sigma_ste": {560: 1.2e-20, 575: 6.0e-21, 580: 5.0e-21},
+            "sigma_tri": 1e-21,
+            "tau": 3e-09,
+            "tau_vib": 1.0e-12,
+            "tau_tri": 5e-6,
+            "phy_react": {488: 1e-8, 575: 1e-12},
+            "k_isc": 0.26e6,
+        }
+        exc_wavelength = 488e-9
+        sted_wavelength = 575e-9
+
+    # Acquisition parameters (broadcast to frame shape)
+    p_ex = np.ones(frame_shape) * PYSTED_P_EX
+    pdt = np.ones(frame_shape) * PYSTED_PDT
+    roi = 'max'
+
+    # Laser setup
+    laser_ex = base.GaussianBeam(
+        exc_wavelength,
+        polarization=np.pi / 2,  # left-circular
+        beta=np.pi / 4,
+    )
+
+    laser_sted = base.DonutBeam(
+        sted_wavelength,
+        polarization=np.pi / 2,  # left-circular
+        beta=np.pi / 4,
+        tau=400e-12,  # 400 ps pulse length
+        rate=40e6,  # 40 MHz pulse rate
+        zero_residual=0,  # donut minimum intensity ratio
+        anti_stoke=True,
+    )
+
+    # Detector setup
+    detector = base.Detector(
+        nairy=0.7,
+        noise=PYSTED_NOISE,
+        background=PYSTED_BACKGROUND,
+        darkcount=PYSTED_DARKCOUNT,
+        pcef=PYSTED_PCEF,
+        pdef=PYSTED_PDEF,
+        det_delay=750e-12,
+        det_time=8e-9,
+    )
+
+    # Objective
+    transmission_dict = {
+        488: 0.85, 535: 0.85, 575: 0.85, 635: 0.85, 665: 0.85, 750: 0.85,
+    }
+    objective = base.Objective(
+        f=2e-3,  # focal length (2 mm)
+        n=1.5,  # refractive index
+        na=1.4,  # numerical aperture
+        transmission=transmission_dict,
+    )
+
+    # Create microscope
+    fluo = base.Fluorescence(**fluophore_params)
+    datamap = base.Datamap(datamap_array, PYSTED_DPXSZ)
+    microscope = base.Microscope(laser_ex, laser_sted, detector, objective, fluo)
+
+    # Cache laser patterns
+    i_ex, i_sted, psf_det = microscope.cache(PYSTED_PIXELSIZE)
+    i_ex_dmap, i_sted_dmap, psf_det_dmap = microscope.cache(PYSTED_DPXSZ)
+
+    # Compute effective STED PSF and calculate FWHM
+    effective_sted = microscope.get_effective(PYSTED_DPXSZ, p_ex[0, 0], PYSTED_P_STED)
+
+    # Calculate FWHM of STED PSF (lateral)
+    center_sted = effective_sted[effective_sted.shape[0]//2, :]
+    half_max_sted = np.max(center_sted) / 2
+    fwhm_sted_pix = np.sum(center_sted > half_max_sted)
+    fwhm_sted_nm = fwhm_sted_pix * PYSTED_DPXSZ * 1e9
+
+    print(f"    PSF (lateral): {fwhm_sted_nm:.1f} nm FWHM ({fwhm_sted_pix} pixels)")
+
+    # Set ROI
+    datamap.set_roi(i_ex, roi)
+    frozen_datamap = np.copy(datamap.whole_datamap[datamap.roi])
+
+    # Calculate bleach rate
+    phi_ex_sted = i_ex * p_ex[0, 0] / (scipy.constants.c * scipy.constants.h / exc_wavelength)
+    phi_sted_sted = i_sted * PYSTED_P_STED / (scipy.constants.c * scipy.constants.h / sted_wavelength)
+
+    sted_bleach_rate = fluo.get_k_bleach(
+        lambda_ex=exc_wavelength,
+        lambda_sted=sted_wavelength,
+        phi_ex=phi_ex_sted,
+        phi_sted=phi_sted_sted,
+        tau_sted=laser_sted.tau,
+        tau_rep=1 / laser_sted.rate,
+        dwelltime=pdt[0, 0],
+    )
+
+    # Acquire STED stack
+    sted_stack = []
+    for frame_idx in range(num_frames):
+        sted_intensity = np.zeros(frozen_datamap.shape).astype(float)
+        # Use frame-specific seed for reproducible but varying photobleaching
+        frame_seed = RANDOM_SEED + frame_idx
+        sted_signal, sted_bleached, sted_acq_elts = microscope.get_signal_and_bleach(
+            datamap,
+            PYSTED_PIXELSIZE,
+            pdt,
+            p_ex,
+            PYSTED_P_STED,
+            acquired_intensity=sted_intensity,
+            bleach=bleach_enabled,
+            update=bleach_enabled,
+            seed=frame_seed,
+        )
+        sted_stack.append(sted_signal)
+
+    # Convert stack to array
+    sted_stack = np.array(sted_stack)
+    if num_frames == 1:
+        sted_acq = sted_stack[0]
+    else:
+        sted_acq = sted_stack
+
+    # Save results - only final 3D TIFF output
+    sted_resolution = 1 / (PYSTED_PIXELSIZE * 1e6)
+    tif_filename = f"{output_stem}.tif"
+    tif_path = output_dir / tif_filename
+
+    tifffile.imwrite(
+        tif_path,
+        sted_acq.astype(np.float32),
+        resolution=(sted_resolution, sted_resolution),
+        resolutionunit="MICROMETER",
+    )
+
+    print(f"    ✓ Saved pysted output to {tif_filename}")
+
+
 # ============================================================================
 # SIMULATION HELPER FUNCTIONS
 # ============================================================================
@@ -247,13 +458,28 @@ def run_sted_simulation_with_le(labelling_efficiency):
         pixelsize_nm=pixel_size_nm,
     )
 
-    # Set acquisition parameters
+    # Set acquisition parameters - vary based on labelling efficiency
+    if labelling_efficiency == 0.5:
+        # 50% LE: single frame, with photobleaching
+        nframes_sted = 1
+        bleach_rate = 0.2
+        print(f"  50% LE: Single frame with photobleaching")
+    else:
+        # 100% LE: full stack with photobleaching
+        nframes_sted = STED_ACQUISITION_PARAMS["nframes"]
+        bleach_rate = 0.2
+        print(f"  100% LE: {nframes_sted} frames with photobleaching")
+
     experiment.set_modality_acq(
         modality_name="STED",
         exp_time=STED_ACQUISITION_PARAMS["exp_time"],
-        nframes=STED_ACQUISITION_PARAMS["nframes"],
+        nframes=nframes_sted,
         noise=STED_ACQUISITION_PARAMS["noise"],
     )
+
+    # Set photobleaching rate (0.0 for 50% LE, 0.2 for 100% LE)
+    experiment.set_photobleaching_rate(STED_PROBE_FLUOROPHORE, bleach_rate)
+    print(f"  Noise: {STED_ACQUISITION_PARAMS['noise']}, Photobleaching rate: {bleach_rate}")
 
     # Run the simulation
     print("\nRunning simulation...")
@@ -275,11 +501,13 @@ def run_sted_simulation_with_le(labelling_efficiency):
 
     if "STED" in images:
         image_data = images["STED"]["ch0"]
-        tif_filename = f"{timestamp}_{experiment_id}_STED_ch0_simulation.tif"
+        tif_filename = f"{timestamp}_{experiment_id}_STED_ch0_photobleaching_simulation.tif"
         tif_path = os.path.join(output_dir, tif_filename)
 
         try:
-            tifffile.imwrite(tif_path, image_data)
+            # Set resolution metadata: 10 nm/pixel = 100 pixels/µm
+            sted_resolution = 1 / (pixel_size_nm * 1e-6)
+            tifffile.imwrite(tif_path, image_data, resolution=(sted_resolution, sted_resolution), resolutionunit='MICROMETER')
             print(f"✓ STED: {tif_filename}")
             print(f"  Shape: {image_data.shape}, Range: [{image_data.min()}, {image_data.max()}]")
             print(f"  Total photons: {image_data.sum()}")
@@ -376,6 +604,8 @@ def run_smlm_simulation_with_le(labelling_efficiency):
         noise=SMLM_ACQUISITION_PARAMS["noise"],
     )
 
+    print(f"  Noise: {SMLM_ACQUISITION_PARAMS['noise']}")
+
     # Run the simulation
     print("\nRunning simulation...")
     images, noiseless = experiment.run_simulation()
@@ -398,7 +628,10 @@ def run_smlm_simulation_with_le(labelling_efficiency):
         tif_path = os.path.join(output_dir, tif_filename)
 
         try:
-            tifffile.imwrite(tif_path, image_data)
+            # Set resolution metadata: 2 nm/pixel = 500 pixels/µm
+            smlm_pixel_size_nm = SMLM_DETECTOR_PIXELSIZE * 1000
+            smlm_resolution = 1 / (smlm_pixel_size_nm * 1e-6)
+            tifffile.imwrite(tif_path, image_data, resolution=(smlm_resolution, smlm_resolution), resolutionunit='MICROMETER')
             print(f"✓ SMLM: {tif_filename}")
             print(f"  Shape: {image_data.shape}, Range: [{image_data.min()}, {image_data.max()}]")
             print(f"  Total photons: {image_data.sum()}")
@@ -475,6 +708,21 @@ if __name__ == "__main__":
                 print(
                     f"  ✓ {Path(csv_path).stem} → {Path(result['npy']).name}, {Path(result['tif']).name}"
                 )
+
+                # Run pysted simulation on the generated 2D emitter map
+                npy_path = result['npy']
+                # Extract base name (remove "_emitters_2d" suffix)
+                npy_stem = Path(npy_path).stem
+                if npy_stem.endswith('_emitters_2d'):
+                    base_name = npy_stem[:-len('_emitters_2d')]
+                else:
+                    base_name = npy_stem
+
+                # Construct pysted output stem with photobleaching suffix (all runs have bleaching)
+                pysted_stem = f"{base_name}_photobleaching_pySTED"
+
+                run_pysted_on_datamap(npy_path, output_dir, pysted_stem)
+
             except Exception as e:
                 print(f"  ✗ Failed to process {csv_path}: {e}")
 
