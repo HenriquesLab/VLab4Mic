@@ -36,7 +36,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import fig2_clathrin_distinguishability as fig2  # noqa: E402
+import fig2_distinguishability as fig2  # noqa: E402
 from vlab4mic.analysis.distinguishability import (  # noqa: E402
     distinguishability_from_features,
     feature_metrics,
