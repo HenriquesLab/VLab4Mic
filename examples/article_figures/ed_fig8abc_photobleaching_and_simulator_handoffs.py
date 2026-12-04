@@ -5,7 +5,7 @@ Extended Data Fig. 8a-c: photobleaching and hand-off of VLab4Mic positions to py
 
 Runs four VLab4Mic experiments on one nuclear pore complex (7R5K), labelled
 with a nanobody against the Nup96 C-terminus (Nanobody template, target
-sequence LAVGS, distance to epitope 1 nm, 4 fluorophores per nanobody on
+sequence LAVGS, distance to epitope 4 nm, 4 fluorophores per nanobody on
 average) at 50% and 100% labelling efficiency, with random seed 24, in a
 1000 x 1000 x 100 nm field:
 
@@ -26,9 +26,8 @@ Hand-offs:
   publication (Supp. Table S2), 635 nm excitation at 50 uW, 750 nm STED at
   250 mW, 100 us pixel dwell time, 10 nm pixels, bleaching and Poisson noise
   on. As for VLab4Mic, the 100% LE map is acquired for 100 frames and the 50%
-  LE map for 1 frame. This replaces the separate csv_to_npy.py and
-  general_acq_vlab.py (an adaptation of pySTED's general_acq.py) named in the
-  Methods; neither is in the repository.
+  LE map for 1 frame. This replaces the earlier separate csv_to_npy.py and
+  general_acq_vlab.py (an adaptation of pySTED's general_acq.py).
 - ThunderSTORM (panel c). The SMLM localisations are exported as
   ThunderSTORM-style CSV tables (export_positions) and flattened onto a 2 nm
   per pixel map for display. The ThunderSTORM rendering (normalised Gaussians

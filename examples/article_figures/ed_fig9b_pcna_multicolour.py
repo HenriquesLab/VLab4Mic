@@ -11,8 +11,10 @@ seed 44).
 
 Imaging uses the SMLM modality with a Gaussian PSF of standard deviation
 2 nm, 2 nm pixels, 1 nm PSF voxels, 200 nm depth of field and 1 s exposure.
-Localisation simulation is switched off (simulate_localistations=False), so
-the emitters are imaged directly through the PSF.
+Localisations are simulated (update_modality) with a lateral localisation
+precision of 2 nm and 20 localisations per emitter on average; the axial
+precision and the rendering kernel are the SMLM defaults
+(configs/modalities/SMLM.yaml).
 
 The figure shows the three channels (chain A magenta, chain B green, chain
 C cyan; each normalised to its maximum) and their merge, as centre crops

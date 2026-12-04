@@ -10,9 +10,10 @@ error. One particle is placed in a 500 x 500 x 100 nm virtual sample
 The sample is imaged with two modalities built from the SMLM template,
 SMLM1 and SMLM2: Gaussian PSF of standard deviation 2 nm and 1 nm, 2 nm
 pixels, 1 nm PSF voxels, 500 nm depth of field and 1 s exposure.
-Localisation simulation is switched off (simulate_localistations=False), so
-the emitters are imaged directly through these Gaussian PSFs instead of
-being simulated as localisations with a localisation precision.
+Localisations are simulated (update_modality) with a lateral localisation
+precision of 2 nm (SMLM1) and 1 nm (SMLM2) and 20 localisations per
+emitter on average; the axial precision and the rendering kernel are the
+SMLM defaults (configs/modalities/SMLM.yaml).
 
 Panels, left to right: target sites (SER-186) on the atoms of the
 structure (x axis in nm); the 2 nm image; the 1 nm image. The images are
