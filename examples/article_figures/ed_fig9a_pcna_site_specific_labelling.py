@@ -76,8 +76,8 @@ images, noisless_images, my_experiment = image_vsample(
     run_simulation=False,
     clear_experiment=True,
 )
-my_experiment.update_modality(modality_name="SMLM1", simulate_localistations=False,)
-my_experiment.update_modality(modality_name="SMLM2", simulate_localistations=False,)
+my_experiment.update_modality(modality_name="SMLM1", simulate_localistations=True, lateral_precision=2, nlocalisations=20)
+my_experiment.update_modality(modality_name="SMLM2", simulate_localistations=True, lateral_precision=1, nlocalisations=20)
 images, noisless_images = my_experiment.run_simulation()
 
 # prepare output image for multichannel plot
