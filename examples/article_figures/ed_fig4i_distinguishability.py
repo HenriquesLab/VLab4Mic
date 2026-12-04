@@ -1,22 +1,36 @@
-"""Fig. 2: can an incomplete nuclear pore be told apart from an intact one, and at which labelling efficiency?
+"""Extended Data Fig. 4i: distinguishability of intact and incomplete nuclear pores.
 
-The nuclear pore complex (7R5K) is labelled at the C-terminus of Nup96 with
-a single direct probe (anti-GFP nanobody, no secondary) and imaged by SMLM
-and STED, seen from above. Incomplete pores are not made by hand: they come
+Panel produced: Extended Data Fig. 4i is
+<date>ed_fig4i_SMLM_distinguishability_heatmap.png,
+the ROC AUC of intact against incomplete pores across labelling efficiency
+and structural integrity, one facet per feature set (number of occupied
+ring segments, ring radius, largest angular gap, and all three). The same
+analysis is also run for STED (<date>ed_fig4_STED_distinguishability_heatmap.png),
+which is not in the article.
+
+What is simulated: the nuclear pore complex (PDB 7R5K) labelled at the
+Nup96 C-terminus (ELAVGSL) with the anti-GFP nanobody template
+(GFP_w_nanobody, degree of labelling 2, template distance to the epitope),
+one pore per 600 x 600 x 100 nm field, seen from above with a random
+in-plane rotation, imaged by SMLM (SMLM.yaml defaults: fixed 5 nm
+precision, 5 localisations per fluorophore) and by STED (STED_PARAMS, fixed
+exposure, so fewer labels give a dimmer pore). Labelling efficiencies
+LABELLING_EFFICIENCIES (0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1.0); structural
+integrities STRUCTURAL_INTEGRITIES (0.5 to 1.0). Incomplete pores come
 from the structural integrity model of VLab4Mic, which removes a connected
 block of subunits around a random fracture point, leaving the fraction
-structural_integrity of the pore. The pores are simulated with
-run_parameter_sweep over labelling efficiency x structural integrity:
-every repetition is one pore with its own labelling, defects, in-plane
-rotation and noise.
+structural_integrity of the pore (SI_CLUSTERS). The pores are simulated
+with run_parameter_sweep: every repetition is one pore with its own
+labelling, defects, in-plane rotation and noise.
 
 Every image is measured from its pixels (the sweep gives images only): the
 pixels within REGION_NM of the image centre above an Otsu threshold are
 taken as points of the ring, and
 - radius_nm: radius of a geometric circle fit to these points;
 - n_segments: occupied segments of the 8-fold ring (count_ring_corners:
-  points in a radial window around the ring, a segment needs at least
-  MIN_SEGMENT_AREA_NM2 of bright pixels);
+  points within RADIAL_WINDOW_NM of the fitted radius; a segment needs at
+  least MIN_SEGMENT_AREA_NM2 of bright pixels, not a number of
+  localisations as in Extended Data Fig. 4f-g);
 - max_gap_deg: the largest gap in azimuth between ring points
   (angular_gaps). Missing subunits of an incomplete pore are contiguous,
   so they leave one wide gap, while a low labelling efficiency leaves
@@ -27,26 +41,36 @@ labelling efficiency and structural integrity with
 distinguishability_from_features: out-of-fold ROC AUC of a classifier
 (intact vs incomplete) with a 95% bootstrap interval, a null control (two
 random halves of the intact pores, expected 0.5) and a permutation p-value,
-for each feature set (each metric alone, and all together). The intact
-pores are simulated separately and shared by every structural integrity: a
-structural integrity of 1 compares two independent sets of intact pores, a
-negative control (expected 0.5).
+for each feature set (each metric alone, and all together). N_REALISATIONS
+intact pores are simulated per imaging method and labelling efficiency and
+shared by every structural integrity; a structural integrity of 1 compares
+them with an independent set of intact pores, a negative control (expected
+0.5).
 
-Outputs, in the VLab4Mic output directory (<date>fig2_npc_integrity_...):
-features.csv (one row per image), distinguishability.csv (one row per
-imaging method, labelling efficiency, structural integrity and feature
-set), settings.json, feature_distributions.png and
-<modality>_distinguishability_heatmap.png.
+Outputs, in the VLab4Mic output directory, each file name starting with
+<date>: ed_fig4_integrity_features.csv (one row per image),
+ed_fig4_integrity_distinguishability.csv (one row per imaging method, labelling
+efficiency, structural integrity and feature set), ed_fig4_integrity_settings.json,
+ed_fig4_integrity_feature_distributions.png, ed_fig4i_SMLM_distinguishability_heatmap.png
+and ed_fig4_STED_distinguishability_heatmap.png. With VLAB4MIC_SAVE_IMAGES=1,
+also the images, one folder per sweep in <date>ed_fig4_integrity_images.
 
-Run:   python fig2_npc_integrity_distinguishability.py
+Run:   python ed_fig4i_distinguishability.py
 Score an existing feature table again, without simulating:
-       python fig2_npc_integrity_distinguishability.py --features <...features.csv>
+       python ed_fig4i_distinguishability.py --features <...ed_fig4_integrity_features.csv>
 
 Environment variables: VLAB4MIC_N_REALISATIONS (100 per model and
 condition; e.g. 5 for a quick run), VLAB4MIC_N_PERMUTATIONS (200),
 VLAB4MIC_N_WORKERS (1; sweeps and scoring in parallel processes),
 VLAB4MIC_SAVE_IMAGES (0; 1 saves the simulated images as TIFF, one folder
 per sweep).
+
+Runtime and memory: 28 sweeps (2 models x 2 imaging methods x 7 labelling
+efficiencies; the incomplete sweeps cover 6 structural integrities each),
+about 9,800 pores at 100 realisations, then 4 feature sets x 84 conditions
+x 200 permutations. It takes a long time on a laptop. Each worker holds its
+own sweep, so memory grows with VLAB4MIC_N_WORKERS; keep it at 1 or 2 on a
+laptop.
 """
 
 import json
@@ -83,7 +107,7 @@ STRUCTURAL_INTEGRITIES = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0]  # 1: intact (negative c
 SI_CLUSTERS = dict(structural_integrity_small_cluster=[300],
                    structural_integrity_large_cluster=[600])
 
-# STED as in figS2_npc_three_labels.py, at a fixed exposure for every
+# STED as in the earlier three-label NPC script (removed), at a fixed exposure for every
 # condition: fewer labels give a dimmer pore
 STED_PARAMS = dict(lateral_resolution_nm=[15], axial_resolution_nm=[20], psf_voxel_nm=[5],
                    depth_of_field_nm=[100], pixelsize_nm=[15], exp_time=[0.0002])
@@ -226,7 +250,7 @@ def plot_feature_distributions(features, prefix):
             ax.spines[["top", "right"]].set_visible(False)
     axes[0, -1].legend(title="Labelling efficiency", frameon=False, fontsize=7)
     fig.tight_layout()
-    fig.savefig(prefix + "feature_distributions.png", dpi=300, bbox_inches="tight")
+    fig.savefig(prefix + "ed_fig4_integrity_feature_distributions.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -239,20 +263,22 @@ def plot_heatmaps(scores, prefix):
         fig = plot_distinguishability_heatmaps(data, x="labelling_efficiency",
                                                y="structural_integrity", facet="feature_set",
                                                facet_order=list(FEATURE_SETS))
-        fig.savefig(prefix + f"{modality}_distinguishability_heatmap.png", dpi=300,
+        # the SMLM heatmap is Extended Data Fig. 4i; the STED one is not in the article
+        figure_id = "ed_fig4i" if modality == "SMLM" else "ed_fig4"
+        fig.savefig(prefix + f"{figure_id}_{modality}_distinguishability_heatmap.png", dpi=300,
                     bbox_inches="tight")
         plt.close(fig)
 
 
 def main():
+    """Simulate (or read --features), score every feature set, and save the tables and plots."""
     if "--features" in sys.argv:
         features_path = sys.argv[sys.argv.index("--features") + 1]
         features = pd.read_csv(features_path)
-        prefix = features_path.replace("features.csv", "")
+        prefix = features_path.replace("ed_fig4_integrity_features.csv", "")
     else:
-        prefix = os.path.join(str(output_path),
-                              ExperimentParametrisation().date_as_string + "fig2_npc_integrity_")
-        images_dir = prefix + "images" if SAVE_IMAGES else None
+        prefix = os.path.join(str(output_path), ExperimentParametrisation().date_as_string)
+        images_dir = prefix + "ed_fig4_integrity_images" if SAVE_IMAGES else None
         blocks = [(model, modality, le) for model in MODELS for modality in MODALITIES
                   for le in LABELLING_EFFICIENCIES]
         seeds = np.random.SeedSequence(RANDOM_SEED).generate_state(len(blocks))
@@ -265,10 +291,10 @@ def main():
         else:
             tables = [simulate(job) for job in tqdm(jobs, desc="sweeps")]
         features = feature_table(tables)
-        features.to_csv(prefix + "features.csv", index=False)
+        features.to_csv(prefix + "ed_fig4_integrity_features.csv", index=False)
         settings = {k: v for k, v in globals().items()
                     if k.isupper() and isinstance(v, (int, float, str, list, dict))}
-        with open(prefix + "settings.json", "w") as handle:
+        with open(prefix + "ed_fig4_integrity_settings.json", "w") as handle:
             json.dump(settings, handle, indent=1, default=str)
 
     plot_feature_distributions(features, prefix)
@@ -285,7 +311,7 @@ def main():
         table.insert(0, "feature_set", name)
         scores.append(table)
     scores = pd.concat(scores, ignore_index=True)
-    scores.to_csv(prefix + "distinguishability.csv", index=False)
+    scores.to_csv(prefix + "ed_fig4_integrity_distinguishability.csv", index=False)
 
     plot_heatmaps(scores, prefix)
     print(scores.pivot_table(index=["feature_set", "modality_name", "structural_integrity"],

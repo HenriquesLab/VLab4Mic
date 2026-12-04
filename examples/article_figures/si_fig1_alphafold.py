@@ -1,3 +1,29 @@
+"""Supp. Fig. S1: simulation of an AlphaFold model.
+
+Uses the AlphaFold model of mouse tyrosine-protein kinase ABL1
+(AF-P00520-F1, model v6) from a local mmCIF file. Download the file first
+and set `structure` below to its path (see `instructions`); the script
+stops with these instructions if the file is not found.
+
+The structure is labelled with the default probe of image_vsample,
+NHS_ester, which targets the C-alpha atom of every lysine. One copy is
+placed in the default virtual sample (square1x1um_randomised: 1 x 1 um x
+100 nm, random position and orientation) and imaged with STED and SMLM at
+their default parameters. The virtual sample is then expanded
+isotropically by a factor of 10 and imaged again; only the SMLM image of
+the expanded sample is plotted.
+
+Panels, left to right: target sites (lysines) on the atoms of the
+structure; the expanded virtual sample; the simulated SMLM image. The
+scale bar is 100 pixels long and labelled "500 nm"; at the default SMLM
+pixel size (2 nm) 100 pixels are 200 nm in expanded units.
+
+Run:     python si_fig1_alphafold.py   (after setting `structure`)
+Cost:    moderate; the sample is imaged twice in two modalities.
+Output, in the VLab4Mic output directory:
+si_fig1_alphafold_from_local_file.pdf
+"""
+
 import numpy as np
 import os
 import matplotlib.pyplot as plt
@@ -93,6 +119,6 @@ scalebar = AnchoredSizeBar(ax.transData,
                            frameon=False,
                            size_vertical=5)
 ax.add_artist(scalebar)
-filename = os.path.join(experiment.output_directory, 'vlab4mic_alphafold_from_local_file.pdf')
+filename = os.path.join(experiment.output_directory, 'si_fig1_alphafold_from_local_file.pdf')
 fig.savefig(filename, dpi=300, bbox_inches='tight')
 plt.close()

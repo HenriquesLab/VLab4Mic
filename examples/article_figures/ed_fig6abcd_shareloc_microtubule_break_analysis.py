@@ -1,94 +1,117 @@
-"""Fig. S: can a break be detected in an experimental microtubule, and at which labelling efficiency?
+"""Extended Data Fig. 6a-d: break detection in a microtubule built from experimental 3D SMLM localisations.
 
-The filament is a 500 nm segment of an isolated microtubule cropped from
-experimental 3D SMLM localisations (ShareLoc.xyz, Zenodo 5541063) and aligned
-to the x axis. Every localisation of the segment is a target, labelled
-directly (Linker probe, no normals) and imaged by SMLM. The localisations of
-this segment and of the intact experimental segments (below) are fitted with
-a hollow cylinder each (fit_anisotropic_hollow_cylinder): the axial spread of
-the localisations is about 2.5 times the lateral one, so the shell is blurred
-differently across the filament (sigma_u) and out of the plane (sigma_v).
-The isotropic fit of fig2_filaments.py (fit_hollow_cylinder), which reads the
-axial blur as a larger shell, is kept for comparison.
+Can a break be detected in an experimental microtubule, and at which labelling
+efficiency? (Previously figS_filaments_MT3D_smlm.py.)
 
-The analysis is that of fig2_filament_break_distinguishability.py with this
-filament: a second model has an artificial break in the middle (every
-localisation within gap/2 of the centre of the segment is removed). Each
-model is simulated with run_replicates at every labelling efficiency and
-every image is measured with measure_filaments (widths, mask continuity,
-number of segments, eccentricities, strip profiles), giving a feature table
-with one row per image. A break is detected in an image when its mask splits
-into MIN_SEGMENTS_BROKEN or more segments; the share of broken filaments
-where it is detected is given with a 95% Wilson interval, and the same share
-of intact filaments is its false alarm rate. The table is scored per break
-size and labelling efficiency with distinguishability_from_features
-(out-of-fold ROC AUC with a 95% bootstrap interval, null control and
-permutation p-value, for each feature set). A gap of 0 nm is a second,
-independently simulated intact filament: a negative control.
+Reference filament. A 500 x 150 nm segment of an isolated microtubule is
+cropped from experimental 3D SMLM localisations (ShareLoc.xyz, Zenodo
+5541063, dataset MT3D_160528_C1C2_1424K; SEGMENT_CENTER) and aligned to the
+x axis. Every localisation of the segment (about 560) is a target, labelled
+directly (Linker probe, distance to epitope 0, no normals, no steric
+hindrance). A second model has an artificial break in the middle: every
+target within gap/2 of the centre of the segment is removed.
 
-Experimental segments, without simulation: segments of the top right of the
-dataset, where the microtubules are isolated and continuous, are taken as
-intact (EXPERIMENTAL_INTACT_CENTERS), and segments of the bottom left, where
-they look broken or incomplete, as broken (EXPERIMENTAL_BROKEN_CENTERS). The
-localisations of each segment are rendered as an image as the simulated ones
-(2 nm pixels, Gaussian of the 5 nm lateral precision) and measured with
-measure_filaments. The share of segments where a break is detected (mask
-split, or a break in the strip profiles) is given per class, and the classes
-are scored with distinguishability_from_features.
+Simulation. Each model is simulated with run_replicates (N_REALISATIONS
+realisations, 100 by default) at every labelling efficiency of
+LABELLING_EFFICIENCIES (0.01, 0.05, 0.1, 0.2, 0.3, 0.5, 1) and for every break
+of GAPS_NM (0, 5, 10, 25, 50, 100 and 200 nm; the figure uses 50 and 100 nm,
+see FIGURE_EXAMPLE_GAPS_NM). A gap of 0 nm is a second, independently
+simulated intact filament, a negative control. Imaging is SMLM with a fixed
+5 nm lateral and axial localisation precision and 2 nm pixels (SMLM default),
+in a 1000 x 1000 x 10 nm field. Note on localisations per emitter: COMMON
+passes n_localisations=30, but update_modality reads this setting as
+nlocalisations and ignores unknown names, so the SMLM default (5
+localisations per emitter on average) is the one used.
 
-Experimental labelling efficiency, without simulation: the filament figure
-again, with the labelling efficiency taken from the data. A scan of the
-dataset (select_density_sets) gives straight, isolated segments: a reference
-set of N_SEGMENTS_PER_SET segments with no detected break, and sets of up to
-N_SEGMENTS_PER_SET sparser segments (within DENSITY_TOLERANCE of
-DENSITY_TARGETS times its number of localisations); the labelling efficiency
-of a set is its mean number of localisations over that of the reference set. Every segment is measured
-intact and with a gap of DENSITY_GAPS_NM cut in its middle (its
-localisations within gap/2 of the centre removed), and the break detection
-and distinguishability are those of the simulated filaments. Its outputs are
-in the subfolder experimental_labelling_efficiency, with a README.txt that
-describes every file.
+Measures. Every image is measured with measure_filaments (widths, mask
+continuity, number of mask segments, eccentricities and strip profiles),
+giving a feature table with one row per image. The mask is made by Gaussian
+smoothing (sigma 1 px), a triangle threshold and hole filling. A break is
+detected in an image when its mask splits into MIN_SEGMENTS_BROKEN (2) or
+more segments; the share of broken filaments where it is detected is given
+with a 95% Wilson interval, and the same share of intact filaments is the
+false positive rate. The table is scored per break and labelling efficiency
+with distinguishability_from_features: out-of-fold ROC AUC of a logistic
+regression under stratified 5-fold cross-validation, with a 95% interval from
+1,000 bootstrap resamples, a null control (two random halves of the intact
+filaments) and a permutation p-value (N_PERMUTATIONS, 200 by default), for
+each feature set of FEATURE_SETS. Panel c uses the "segments" set (number of
+mask segments alone).
 
-Outputs, in the folder <date>figS_filaments_MT3D of the VLab4Mic output
-directory (created if it does not exist): segment_overview.png (the dataset
-and the reference segment), filament.png (the targets of the reference
-segment), hollow_cylinder_fit.png (the hollow cylinder fit of its
-localisations), hollow_cylinder_fits.png (the fit of every segment, one row
-each), hollow_cylinder_fit.csv (one row per segment), filament_figure.png,
-the main figure:
-(a) one filament per break of FIGURE_EXAMPLE_GAPS_NM imaged at every
-labelling efficiency, (b) the percentage of broken filaments whose break is
-detected and the false alarm rate of the intact filaments, (c) the
-distinguishability (AUC) of intact and broken filaments from the number of
-segments alone, and (d) the hollow cylinder fits of the reference and intact
-experimental segments (pooled cross-section and lateral profile, and the
-diameter of every segment with the mean +- s.d. of the fits that converged);
-features.csv, distinguishability.csv, break_detection.csv,
-filament_figure_values.csv, settings.json, strip_profiles.png,
-distinguishability_heatmap.png, feature_distributions.png,
-auc_vs_labelling.png, examples_gap<break>.png, models.png, models_grid.png
-and examples.npz, as in fig2_filament_break_distinguishability.py; and for
-the experimental segments experimental_segments_figure.png ((a) the segments
-on the dataset, (b) their images, (c) the percentage of segments with a
-detected break per class and (d) the distinguishability of the classes),
-experimental_features.csv, experimental_break_detection.csv,
-experimental_distinguishability.csv and experimental_segments.npz; and the
-subfolder experimental_labelling_efficiency (filament_figure.png, sets.png,
-distinguishability_heatmap.png, the tables and README.txt).
+Hollow cylinder fits (panel d). The localisations of the reference segment
+and of the 12 intact experimental segments of EXPERIMENTAL_INTACT_CENTERS
+(13 segments) are each fitted with a hollow cylinder by maximum likelihood
+(fit_anisotropic_hollow_cylinder), using the localisations within 75 nm
+laterally and 200 nm axially of the initial axis (CYLINDER_WINDOW_NM). The
+axial spread of the localisations is about 2.5 times the lateral one, so the
+shell is blurred differently across the filament in the focal plane
+(sigma_u) and axially (sigma_v). The isotropic fit (fit_hollow_cylinder, from
+archived/filaments.py) is kept in the table for comparison only.
 
-Run:   python figS_filaments_MT3D_smlm.py
-Score an existing feature table again, without simulating:
-       python figS_filaments_MT3D_smlm.py --features <folder>/features.csv
-(the outputs are written next to the feature table)
+Additional analyses, not used in Extended Data Fig. 6:
+- Experimental segments, without simulation: the intact segments above and
+  the broken or incomplete ones of EXPERIMENTAL_BROKEN_CENTERS are rendered
+  as the simulated images (2 nm pixels, Gaussian of the 5 nm lateral
+  precision), measured with measure_filaments, and the two classes are
+  compared (break detection and distinguishability).
+- Experimental labelling efficiency, without simulation: a scan of the
+  dataset (select_density_sets) gives sets of straight, isolated segments of
+  decreasing density; the labelling efficiency of a set is its mean number of
+  localisations over that of the reference set. Every segment is measured
+  intact and with each gap of DENSITY_GAPS_NM cut in its middle. Outputs in
+  the subfolder ed_fig6_experimental_labelling_efficiency, with an
+  ed_fig6_README.txt that describes every file (all its files start with
+  ed_fig6_).
+
+Outputs, in the folder <date>ed_fig6 of the VLab4Mic output directory
+(created if it does not exist):
+- ed_fig6abcd_filament_figure.png: Extended Data Fig. 6. (a) one realisation
+  of the intact filament and of the 50 and 100 nm breaks at every labelling
+  efficiency, cropped to 620 x 160 nm, scale bar 100 nm; (b) the percentage
+  of broken filaments whose break is detected, and of intact filaments (false
+  positives), with 95% Wilson intervals; (c) the AUC of intact against broken
+  filaments from the number of mask segments alone, with its null control;
+  (d) the hollow cylinder fits (pooled cross-section, lateral profile with the
+  fit of each segment, and the diameter of every segment with the mean +- s.d.
+  of the fits that converged).
+- ed_fig6_filament_figure_values.csv: the values plotted in b and c.
+- ed_fig6_hollow_cylinder_fit.csv: the values of panel d, one row per segment.
+- ed_fig6_break_detection.csv and ed_fig6_distinguishability.csv: the full
+  tables behind b and c (every break and feature set).
+- Diagnostics, not in the figure (all named ed_fig6_<name>):
+  segment_overview.png, filament.png, hollow_cylinder_fit.png,
+  hollow_cylinder_fits.png, strip_profiles.png, distinguishability_heatmap.png,
+  feature_distributions.png, auc_vs_labelling.png, examples_gap<break>.png,
+  models.png, models_grid.png, experimental_segments_figure.png,
+  experimental_features.csv, experimental_break_detection.csv,
+  experimental_distinguishability.csv and the
+  ed_fig6_experimental_labelling_efficiency subfolder.
+- Data to plot again without simulating: ed_fig6_features.csv,
+  ed_fig6_examples.npz, ed_fig6_experimental_segments.npz and
+  ed_fig6_settings.json (the upper-case settings of this script).
+
+Run (from examples/article_figures):
+       python ed_fig6abcd_shareloc_microtubule_break_analysis.py
+Score an existing feature table again, without simulating (the outputs are
+written next to the feature table):
+       python ed_fig6abcd_shareloc_microtubule_break_analysis.py --features <folder>/ed_fig6_features.csv
+
+Runtime and memory: the full run simulates 8 models (intact and 7 breaks) x 7
+labelling efficiencies x 100 realisations (5,600 SMLM images of 500 x 500
+pixels) and scores 4 feature sets with 200 permutations each; expect several
+hours on a laptop. Each simulation job keeps its 100 images in memory, and
+the whole localisation table (about 1.4 million localisations) is downloaded
+from Zenodo and held in memory. With VLAB4MIC_N_WORKERS > 1 every worker holds
+its own copy; keep it at 1 or 2 on a laptop. Set VLAB4MIC_N_REALISATIONS=5 for
+a quick test.
 
 Environment variables: VLAB4MIC_N_REALISATIONS (100 per model and
-condition; e.g. 5 for a quick run), VLAB4MIC_N_PERMUTATIONS (200),
-VLAB4MIC_N_WORKERS (1; simulations and scoring in parallel processes),
-VLAB4MIC_SAVE_IMAGES (0; 1 saves the images of every model and condition as
-a TIFF stack in <folder>/images), VLAB4MIC_SMLM_PATH (the .smlm file of the
-localisations, local or URL; default: Zenodo), VLAB4MIC_N_SEGMENTS_PER_SET (20;
-experimental segments per set of the experimental labelling efficiency, as many
-as the data allows).
+condition), VLAB4MIC_N_PERMUTATIONS (200), VLAB4MIC_N_WORKERS (1; simulations
+and scoring in parallel processes), VLAB4MIC_SAVE_IMAGES (0; 1 saves the
+images of every model and condition as a TIFF stack in <folder>/ed_fig6_images),
+VLAB4MIC_SMLM_PATH (the .smlm file of the localisations, local or URL;
+default: Zenodo), VLAB4MIC_N_SEGMENTS_PER_SET (20; experimental segments per
+set of the experimental labelling efficiency, as many as the data allows).
 """
 
 import copy
@@ -122,13 +145,13 @@ N_PERMUTATIONS = int(os.environ.get("VLAB4MIC_N_PERMUTATIONS", 200))
 N_WORKERS = int(os.environ.get("VLAB4MIC_N_WORKERS", 1))
 SAVE_IMAGES = os.environ.get("VLAB4MIC_SAVE_IMAGES", "0") not in ("0", "", "false", "False")
 RANDOM_SEED = 24
-OUTPUT_NAME = "figS_filaments_MT3D"  # base name of the output folder (after the date)
+OUTPUT_NAME = "ed_fig6"  # base name of the output folder (after the date)
 
 # Experimental 3D SMLM localisations of microtubules (ShareLoc.xyz, Zenodo 5541063)
 SMLM_EXPERIMENTAL_PATH = os.environ.get(
     "VLAB4MIC_SMLM_PATH",
     "https://zenodo.org/records/5541063/files/MT3D_160528_C1C2_1424K/data.smlm")
-# isolated, straight microtubule; 500 nm long as the simulated filament in fig2_filaments.py
+# isolated, straight microtubule; 500 nm long as the simulated filament in archived/filaments.py
 SEGMENT_CENTER = (26500, 15200)  # nm
 SEGMENT_LENGTH_NM = 500
 SEGMENT_WIDTH_NM = 150
@@ -188,7 +211,7 @@ DENSITY_MAX_OFF_AXIS = 0.15  # fraction of localisations > 40 nm from the axis (
 # breaks cut into every segment; no 0 nm: without a second realisation it would be the intact
 # segment itself (the null control of distinguishability_from_features is the negative control)
 DENSITY_GAPS_NM = [5, 10, 25, 50, 100, 200]
-DENSITY_FOLDER = "experimental_labelling_efficiency"  # subfolder of the outputs
+DENSITY_FOLDER = "ed_fig6_experimental_labelling_efficiency"  # subfolder of the outputs
 
 # measure_filaments columns used as features (the others are settings)
 MASK_FEATURES = ["mask_continuity", "mask_major_lenght", "mask_number_of_segments",
@@ -212,6 +235,7 @@ COMMON = dict(
     SMLM=dict(
         lateral_precision=5,  # nm
         axial_precision=5,  # nm
+        # not read: update_modality expects nlocalisations, so the SMLM default (5) is used
         n_localisations=30,
         precision_model="fixed",  # not photon-limited
     ),
@@ -575,7 +599,7 @@ def plot_hollow_cylinder_fit(fit, axs, color="#F58B19", title=""):
     axs[2].set_title("Profile out of the plane (axial)")
 
 
-### Break distinguishability (as fig2_filament_break_distinguishability.py)
+### Break distinguishability (as archived/filament_break_distinguishability.py)
 
 def position_along_filament(coordinates):
     """Position of each point along the principal axis, from the median (nm)."""
@@ -743,18 +767,22 @@ def scale_bar(ax, colour="w"):
 
 
 def model_key(model, gap, le):
+    """Key of the first image of a model, break and labelling efficiency in examples."""
     return f"model_{model}_gap_{gap:g}_labelling_efficiency_{le:g}"
 
 
 def epitope_key(model, gap):
+    """Key of the targets of a model and break in examples."""
     return f"model_{model}_gap_{gap:g}_epitopes"
 
 
 def example_key(gap, le):
+    """Key of the example images of a break and labelling efficiency in examples."""
     return f"gap_{gap:g}_labelling_efficiency_{le:g}"
 
 
 def model_label(model, gap):
+    """Label of a model in the figures: intact, or the length of its break."""
     return "intact" if model == "intact" else f"break {gap:g} nm"
 
 
@@ -797,7 +825,7 @@ def simulate(job):
     if images_dir is not None:
         os.makedirs(images_dir, exist_ok=True)
         tifffile.imwrite(
-            os.path.join(images_dir, f"{model}_gap_{gap_nm}_labelling_efficiency_"
+            os.path.join(images_dir, f"ed_fig6_{model}_gap_{gap_nm}_labelling_efficiency_"
                                      f"{labelling_efficiency}.tif"),
             np.array(images, dtype=np.float32))
     examples = {model_key(model, gap_nm, labelling_efficiency): crop_filament(images[0])}
@@ -850,7 +878,7 @@ def plot_models(examples, prefix):
                  "kept; open, removed) and one image at every labelling efficiency; scale bar "
                  "100 nm", x=0.02, ha="left", fontsize=10)
     fig.tight_layout()
-    fig.savefig(prefix + "models.png", dpi=300, bbox_inches="tight")
+    fig.savefig(prefix + "ed_fig6_models.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -867,7 +895,7 @@ def plot_strip_examples(template, prefix, labelling_efficiency=1, gaps=(0, 50, 1
         plot_strip_row(row, image, mask, strip, table, f"gap {gap} nm, LE {labelling_efficiency}",
                        flat_fraction)
     fig.tight_layout()
-    fig.savefig(prefix + "strip_profiles.png", dpi=300, bbox_inches="tight")
+    fig.savefig(prefix + "ed_fig6_strip_profiles.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -986,7 +1014,7 @@ def plot_feature_distributions(features, prefix):
         ax.set_ylabel(feature.replace("_", " "))
     axes[-1].legend(title="Break (nm)", frameon=False, fontsize=7)
     fig.tight_layout()
-    fig.savefig(prefix + "feature_distributions.png", dpi=300, bbox_inches="tight")
+    fig.savefig(prefix + "ed_fig6_feature_distributions.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -1010,7 +1038,7 @@ def plot_auc_vs_labelling(scores, prefix):
     axes[0].set_ylabel("ROC AUC (intact vs broken)")
     axes[-1].legend(title="Break (nm)", frameon=False, fontsize=7)
     fig.tight_layout()
-    fig.savefig(prefix + "auc_vs_labelling.png", dpi=300, bbox_inches="tight")
+    fig.savefig(prefix + "ed_fig6_auc_vs_labelling.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -1046,7 +1074,7 @@ def plot_examples(features, examples, prefix):
                      f"column; green, break detected ({MIN_SEGMENTS_BROKEN} or more mask "
                      f"segments); scale bar 100 nm", x=0.02, ha="left", fontsize=10)
         fig.tight_layout()
-        fig.savefig(prefix + f"examples_gap{gap:g}.png", dpi=300, bbox_inches="tight")
+        fig.savefig(prefix + f"ed_fig6_examples_gap{gap:g}.png", dpi=300, bbox_inches="tight")
         plt.close(fig)
 
 
@@ -1096,7 +1124,7 @@ def plot_models_grid(examples, scores, prefix):
     fig.suptitle("Experimental microtubule: filaments compared in each cell of the "
                  "distinguishability map (intact above broken; AUC, all features); scale bar "
                  "100 nm", x=0.02, ha="left", fontsize=10)
-    fig.savefig(prefix + "models_grid.png", dpi=300, bbox_inches="tight")
+    fig.savefig(prefix + "ed_fig6_models_grid.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -1370,7 +1398,7 @@ def plot_experimental_figure(features, segments, detection, scores, prefix):
     ax_d.spines[["top", "right"]].set_visible(False)
     ax_d.set_title("d", loc="left", fontweight="bold", x=-0.15)
     ax_d.set_title("Intact vs broken experimental segments", fontsize=9)
-    fig.savefig(prefix + "experimental_segments_figure.png", dpi=300, bbox_inches="tight")
+    fig.savefig(prefix + "ed_fig6_experimental_segments_figure.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -1379,9 +1407,9 @@ def experimental_analysis(features, segments, prefix):
     figure."""
     features = features.fillna(FILL_VALUES)
     detection = experimental_break_detection(features)
-    detection.to_csv(prefix + "experimental_break_detection.csv", index=False)
+    detection.to_csv(prefix + "ed_fig6_experimental_break_detection.csv", index=False)
     scores = experimental_distinguishability(features)
-    scores.to_csv(prefix + "experimental_distinguishability.csv", index=False)
+    scores.to_csv(prefix + "ed_fig6_experimental_distinguishability.csv", index=False)
     plot_experimental_figure(features, segments, detection, scores, prefix)
     print(detection.round(3).to_string(index=False))
     print(scores[["feature_set", "n_a", "n_b", "auc", "auc_low", "auc_high", "null_auc",
@@ -1656,11 +1684,11 @@ def density_analysis(features, sets, folder):
     experimental labelling efficiency, with their figures, tables and README.txt, in folder."""
     features = features.fillna(FILL_VALUES)
     table = density_set_table(features, sets)
-    table.to_csv(folder + "sets.csv", index=False)
-    plot_density_sets(table, sets, folder + "sets.png")
+    table.to_csv(folder + "ed_fig6_sets.csv", index=False)
+    plot_density_sets(table, sets, folder + "ed_fig6_sets.png")
     paired = feature_table([features], DENSITY_GAPS_NM)
     detection = break_detection(paired)
-    detection.to_csv(folder + "break_detection.csv", index=False)
+    detection.to_csv(folder + "ed_fig6_break_detection.csv", index=False)
     scores = []
     for name, columns in FEATURE_SETS.items():
         print(f"experimental labelling efficiency, features: {name}")
@@ -1673,13 +1701,13 @@ def density_analysis(features, sets, folder):
         scored.insert(0, "feature_set", name)
         scores.append(scored)
     scores = pd.concat(scores, ignore_index=True)
-    scores.to_csv(folder + "distinguishability.csv", index=False)
-    figure_values(detection, scores).to_csv(folder + "figure_values.csv", index=False)
-    save_heatmap(scores, folder + "distinguishability_heatmap.png",
+    scores.to_csv(folder + "ed_fig6_distinguishability.csv", index=False)
+    figure_values(detection, scores).to_csv(folder + "ed_fig6_figure_values.csv", index=False)
+    save_heatmap(scores, folder + "ed_fig6_distinguishability_heatmap.png",
                  "Experimental segments: intact vs cut (ROC AUC), experimental labelling efficiency")
     examples = {key[len("example_"):]: value for key, value in sets.items()
                 if key.startswith("example_")}
-    plot_figure(examples, detection, scores, folder + "filament_figure.png", density_panel(table),
+    plot_figure(examples, detection, scores, folder + "ed_fig6_filament_figure.png", density_panel(table),
                 les=list(sets["labelling_efficiency"]))
     write_density_readme(folder, table, detection, scores,
                          int(sets.get("n_segments_per_set", N_SEGMENTS_PER_SET)))
@@ -1712,7 +1740,7 @@ def write_density_readme(folder, table, detection, scores, requested):
     text = f"""EXPERIMENTAL LABELLING EFFICIENCY
 =================================
 
-Written by figS_filaments_MT3D_smlm.py. Nothing in this folder is simulated: every
+Written by ed_fig6abcd_shareloc_microtubule_break_analysis.py. Nothing in this folder is simulated: every
 image is rendered from experimental 3D SMLM localisations of microtubules (ShareLoc.xyz,
 Zenodo 5541063) and measured as the simulated images of the parent folder.
 
@@ -1726,7 +1754,7 @@ What was done
    {DENSITY_MIN_ELONGATION}) and isolated (at most {100 * DENSITY_MAX_OFF_AXIS:.0f}% of its localisations more than 40 nm from the
    axis, i.e. no crossing filament), with at least 60 localisations; the straightest are
    taken first, their centres at least {DENSITY_MIN_DISTANCE_NM} nm apart so that no two crops overlap.
-   These candidates are listed in candidates.csv.
+   These candidates are listed in ed_fig6_candidates.csv.
 2. Sets. {requested} segments were asked for per set (N_SEGMENTS_PER_SET; set the environment
    variable VLAB4MIC_N_SEGMENTS_PER_SET to change it). The reference set is the densest
    candidates where neither the mask (fewer than {MIN_SEGMENTS_BROKEN} segments) nor the strip profiles
@@ -1777,7 +1805,7 @@ Caveats
 
 Files
 -----
-filament_figure.png
+ed_fig6_filament_figure.png
     The filament figure of the parent folder with the experimental LE:
     (a) one segment per LE (columns: the first segment of each set), intact (top row,
         "no break") and with a gap of {', '.join(f'{g:g}' for g in FIGURE_EXAMPLE_GAPS_NM if g > 0)} nm cut (rows); 620 x 160 nm, scale bar
@@ -1789,18 +1817,18 @@ filament_figure.png
         bootstrap interval) against LE, one line per gap; crosses: null control.
     (d) Localisations per segment of each set (dots), their mean +- s.d. (black), and the
         LE of the set.
-sets.png
+ed_fig6_sets.png
     Left: the dataset with the segments of every set (boxes, labelled set.segment, colour
     per set). Right: the image of every intact segment, one row per set, with its number
     of localisations, mask segments and strip breaks.
-distinguishability_heatmap.png
+ed_fig6_distinguishability_heatmap.png
     ROC AUC of intact vs cut, break length against LE, one panel per feature set.
-sets.csv
+ed_fig6_sets.csv
     One row per segment: set (0: reference), segment (index in the set), target (fraction
     of the localisations of the reference set aimed at), labelling_efficiency, centre_x_nm and centre_y_nm (centre of the crop in the dataset),
     direction_x and direction_y (filament direction), n_localisations (in the 500 x 150 nm
     crop), intact_mask_segments and intact_strip_breaks (of the intact segment).
-features.csv
+ed_fig6_features.csv
     One row per image (each segment intact, gap_nm 0, and with every gap cut): the
     measure_filaments columns (mean/std/median_filament_width and s_width, nm; mask_continuity,
     mask_major_lenght, mask_number_of_segments, min/max/mean_eccentricity; strip_fraction_flat,
@@ -1808,35 +1836,35 @@ features.csv
     mask_prefilter_smooth_sigma, pixelsize, row_binning), with replicate (segment index in
     its set), model (intact or broken), gap_nm, labelling_efficiency, set, n_localisations
     (of the intact segment), segment_x and segment_y (nm).
-break_detection.csv
+ed_fig6_break_detection.csv
     One row per model, gap and LE: n_filaments (segments), n_split and fraction_split
     (mask split into {MIN_SEGMENTS_BROKEN}+ segments), fraction_low and fraction_high (95% Wilson
     interval), median/mean/std_segments (number of mask segments). The intact segments are
     listed once, with gap_nm 0.
-distinguishability.csv
+ed_fig6_distinguishability.csv
     One row per feature set, gap and LE: features, n_a and n_b (intact and cut segments),
     accuracy and auc with their 95% intervals (_low, _high), null_auc, p_value, and for the
     feature set "all" the AUC of every feature alone (<feature>_auc, _low, _high).
-figure_values.csv
+ed_fig6_figure_values.csv
     The values of b and c: one row per model (intact, and cut with every gap of the figure)
     and LE; b_percent_detected (with b_percent_low, b_percent_high), b_mean_segments,
     b_std_segments; c_auc (with c_auc_low, c_auc_high), c_null_auc, c_p_value.
-candidates.csv
+ed_fig6_candidates.csv
     One row per candidate segment of the scan (straight, isolated, non-overlapping):
     center_x and center_y (the point cropped, nm), segment_x and segment_y (centre of the
     crop, nm), n_localisations, elongation (ratio of the principal axes), off_axis (fraction
     of localisations more than 40 nm from the axis), mask_segments and strip_breaks (of its
     image), set (-1: not in a set).
-sets.npz
+ed_fig6_sets.npz
     Arrays to plot the figures again without the localisations (--features): images (the
-    intact segments, in the order of sets.csv), set, segment, n_localisations, centres,
+    intact segments, in the order of ed_fig6_sets.csv), set, segment, n_localisations, centres,
     directions, labelling_efficiency and targets (per set), n_segments_per_set (asked for),
     example_<model>_gap_<gap>_labelling_efficiency_<LE>
     (the images of panel a), overview and overview_extent (the dataset, 40 nm pixels).
-README.txt
+ed_fig6_README.txt
     This file.
 """
-    with open(folder + "README.txt", "w") as handle:
+    with open(folder + "ed_fig6_README.txt", "w") as handle:
         handle.write(text)
 
 
@@ -1859,7 +1887,7 @@ def plot_overview(localisations_all, in_segment, fluorophore_positions, prefix):
     )
     axs[1].imshow(zoom.T, cmap="grey", origin="lower", extent=[xedges[0], xedges[-1], yedges[0], yedges[-1]])
     axs[1].set_title("Cropped segment, aligned to x (nm)")
-    fig.savefig(prefix + "segment_overview.png", dpi=300, bbox_inches="tight")
+    fig.savefig(prefix + "ed_fig6_segment_overview.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -1886,13 +1914,13 @@ def plot_targets(particle_data, prefix):
     experiment.coordinate_field.show_field(view_init=[90, 0, 0], emitters_plotsize=1, axis_object=ax1)
     ax2 = fig.add_subplot(1, 2, 2, projection="3d")
     experiment.coordinate_field.show_field(view_init=[0, 0, 0], emitters_plotsize=1, axis_object=ax2)
-    fig.savefig(prefix + "filament.png", dpi=300, bbox_inches="tight")
+    fig.savefig(prefix + "ed_fig6_filament.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
 def segment_cylinder_fit(points):
     """Anisotropic hollow cylinder fit of a segment, with the diameter of the isotropic fit
-    (fit_hollow_cylinder, as in fig2_filaments.py) for comparison."""
+    (fit_hollow_cylinder, as in archived/filaments.py) for comparison."""
     fit = fit_anisotropic_hollow_cylinder(points, reference_diameter=REFERENCE_DIAMETER,
                                           window=CYLINDER_WINDOW_NM)
     fit["isotropic_diameter"] = fit_hollow_cylinder(
@@ -1921,7 +1949,7 @@ def save_cylinder_fits(fits, prefix):
                                 "isotropic_diameter", "reference_diameter", "n_points",
                                 "success", "converged"]})
                           for name, fit in fits])
-    table.to_csv(prefix + "hollow_cylinder_fit.csv", index=False)
+    table.to_csv(prefix + "ed_fig6_hollow_cylinder_fit.csv", index=False)
     print(table.round(2).to_string(index=False))
     converged = table[table.converged]
     print(f"Hollow cylinder fits (n = {len(converged)} of {len(table)} converged): diameter "
@@ -1930,7 +1958,7 @@ def save_cylinder_fits(fits, prefix):
           f"{converged.sigma_v.mean():.1f} ± {converged.sigma_v.std():.1f} nm (mean ± s.d.; "
           f"isotropic fit {converged.isotropic_diameter.mean():.1f} ± "
           f"{converged.isotropic_diameter.std():.1f} nm; reference {REFERENCE_DIAMETER} nm)")
-    for name, shown in [("hollow_cylinder_fit.png", fits[:1]), ("hollow_cylinder_fits.png", fits)]:
+    for name, shown in [("ed_fig6_hollow_cylinder_fit.png", fits[:1]), ("ed_fig6_hollow_cylinder_fits.png", fits)]:
         fig, axes = plt.subplots(len(shown), 3, squeeze=False, figsize=(18, 4.5 * len(shown)))
         for row, (segment, fit) in zip(axes, shown):
             plot_hollow_cylinder_fit(fit, row, color="#F58B19", title=segment)
@@ -1997,33 +2025,36 @@ def plot_cylinder_summary(fits, axs, color="#F58B19"):
 
 
 def main():
+    """Simulate, measure and score the filaments and write every output (see the module
+    docstring), or, with --features <folder>/ed_fig6_features.csv, score and plot an existing feature
+    table again without simulating."""
     if "--features" in sys.argv:
         features_path = sys.argv[sys.argv.index("--features") + 1]
         features = pd.read_csv(features_path)
-        prefix = features_path.replace("features.csv", "")
+        prefix = features_path.replace("ed_fig6_features.csv", "")
         examples = {}
-        if os.path.exists(prefix + "examples.npz"):
-            examples = dict(np.load(prefix + "examples.npz"))
+        if os.path.exists(prefix + "ed_fig6_examples.npz"):
+            examples = dict(np.load(prefix + "ed_fig6_examples.npz"))
         segments = None
-        if os.path.exists(prefix + "experimental_features.csv") \
-                and os.path.exists(prefix + "experimental_segments.npz"):
-            segments = dict(np.load(prefix + "experimental_segments.npz"))
-            experimental_analysis(pd.read_csv(prefix + "experimental_features.csv"),
+        if os.path.exists(prefix + "ed_fig6_experimental_features.csv") \
+                and os.path.exists(prefix + "ed_fig6_experimental_segments.npz"):
+            segments = dict(np.load(prefix + "ed_fig6_experimental_segments.npz"))
+            experimental_analysis(pd.read_csv(prefix + "ed_fig6_experimental_features.csv"),
                                   segments, prefix)
         fits = None
         if "fluorophore_positions" in examples:
             fits = cylinder_fits(examples["fluorophore_positions"], segments)
             save_cylinder_fits(fits, prefix)
         density_dir = os.path.join(prefix + DENSITY_FOLDER, "")
-        if os.path.exists(density_dir + "features.csv") and os.path.exists(density_dir + "sets.npz"):
-            density_analysis(pd.read_csv(density_dir + "features.csv"),
-                             dict(np.load(density_dir + "sets.npz")), density_dir)
+        if os.path.exists(density_dir + "ed_fig6_features.csv") and os.path.exists(density_dir + "ed_fig6_sets.npz"):
+            density_analysis(pd.read_csv(density_dir + "ed_fig6_features.csv"),
+                             dict(np.load(density_dir + "ed_fig6_sets.npz")), density_dir)
     else:
         output_dir = os.path.join(str(output_path),
                                   ExperimentParametrisation().date_as_string + OUTPUT_NAME)
         os.makedirs(output_dir, exist_ok=True)
         prefix = os.path.join(output_dir, "")  # the outputs are named <output_dir>/<name>
-        images_dir = prefix + "images" if SAVE_IMAGES else None
+        images_dir = prefix + "ed_fig6_images" if SAVE_IMAGES else None
 
         localisations_all = load_smlm_table(SMLM_EXPERIMENTAL_PATH)
         fluorophore_positions, in_segment, reference_centre, reference_direction = crop_filament_segment(
@@ -2041,8 +2072,8 @@ def main():
         segments.update(overview=overview.astype(np.float32),
                         overview_extent=np.array([xedges[0], xedges[-1], yedges[-1], yedges[0]]),
                         reference_centre=reference_centre, reference_direction=reference_direction)
-        experimental_features.to_csv(prefix + "experimental_features.csv", index=False)
-        np.savez_compressed(prefix + "experimental_segments.npz", **segments)
+        experimental_features.to_csv(prefix + "ed_fig6_experimental_features.csv", index=False)
+        np.savez_compressed(prefix + "ed_fig6_experimental_segments.npz", **segments)
         experimental_analysis(experimental_features, segments, prefix)
         fits = cylinder_fits(fluorophore_positions, segments)
         save_cylinder_fits(fits, prefix)
@@ -2051,12 +2082,12 @@ def main():
         density_dir = os.path.join(prefix + DENSITY_FOLDER, "")
         os.makedirs(density_dir, exist_ok=True)
         selection, candidates = select_density_sets(localisations_all)
-        candidates.to_csv(density_dir + "candidates.csv", index=False)
+        candidates.to_csv(density_dir + "ed_fig6_candidates.csv", index=False)
         density_features, sets = measure_density_sets(localisations_all, selection)
         sets.update(overview=segments["overview"], overview_extent=segments["overview_extent"],
                     n_segments_per_set=N_SEGMENTS_PER_SET)
-        density_features.to_csv(density_dir + "features.csv", index=False)
-        np.savez_compressed(density_dir + "sets.npz", **sets)
+        density_features.to_csv(density_dir + "ed_fig6_features.csv", index=False)
+        np.savez_compressed(density_dir + "ed_fig6_sets.npz", **sets)
         density_analysis(density_features, sets, density_dir)
 
         plot_strip_examples(template, prefix)
@@ -2080,14 +2111,14 @@ def main():
         else:
             outputs = [simulate(job) for job in tqdm(jobs, desc="simulations")]
         features = feature_table([table for table, __ in outputs])
-        features.to_csv(prefix + "features.csv", index=False)
+        features.to_csv(prefix + "ed_fig6_features.csv", index=False)
         examples = {key: images for __, found in outputs for key, images in found.items()}
         examples.update(model_epitopes(models))
         examples["fluorophore_positions"] = fluorophore_positions
-        np.savez_compressed(prefix + "examples.npz", **examples)
+        np.savez_compressed(prefix + "ed_fig6_examples.npz", **examples)
         settings = {k: v for k, v in globals().items()
                     if k.isupper() and isinstance(v, (int, float, str, list, dict, tuple))}
-        with open(prefix + "settings.json", "w") as handle:
+        with open(prefix + "ed_fig6_settings.json", "w") as handle:
             json.dump(settings, handle, indent=1, default=str)
 
     plot_feature_distributions(features, prefix)
@@ -2106,20 +2137,20 @@ def main():
         table.insert(0, "feature_set", name)
         scores.append(table)
     scores = pd.concat(scores, ignore_index=True)
-    scores.to_csv(prefix + "distinguishability.csv", index=False)
+    scores.to_csv(prefix + "ed_fig6_distinguishability.csv", index=False)
 
-    save_heatmap(scores, prefix + "distinguishability_heatmap.png",
+    save_heatmap(scores, prefix + "ed_fig6_distinguishability_heatmap.png",
                  "Experimental microtubule: intact vs broken filament (ROC AUC)")
     plot_auc_vs_labelling(scores, prefix)
     detection = break_detection(features)
-    detection.to_csv(prefix + "break_detection.csv", index=False)
-    figure_values(detection, scores).to_csv(prefix + "filament_figure_values.csv", index=False)
+    detection.to_csv(prefix + "ed_fig6_break_detection.csv", index=False)
+    figure_values(detection, scores).to_csv(prefix + "ed_fig6_filament_figure_values.csv", index=False)
     print(detection.round(3).to_string(index=False))
-    if epitope_key("intact", 0) in examples:  # the targets of the models, from examples.npz
+    if epitope_key("intact", 0) in examples:  # the targets of the models, from ed_fig6_examples.npz
         plot_models(examples, prefix)
         plot_models_grid(examples, scores, prefix)
         if fits is not None:
-            plot_figure(examples, detection, scores, prefix + "filament_figure.png",
+            plot_figure(examples, detection, scores, prefix + "ed_fig6abcd_filament_figure.png",
                         cylinder_panel(fits))
     print(scores.pivot_table(index=["feature_set", "gap_nm"], columns="labelling_efficiency",
                              values="auc", sort=False).round(2).to_string())

@@ -1,49 +1,79 @@
-"""Nuclear pore SMLM: fixed localisation precision against photon-limited precision.
+"""Extended Data Fig. 5: nuclear pore SMLM with fixed and photon-limited localisation precision.
 
-Answers R2.5 and R2.15 (a reasonable SMLM precision). One structure, the
-nuclear pore (7R5K, Nup96 C-terminal motif ELAVGSL), labelled with the three
-probes used for the ring radii (SNAP-tag, anti-GFP nanobody, GFP + anti-GFP
-antibody) at the labelling efficiencies published for the reference dataset
-(Thevathasan et al. 2019), as in fig2_npc_label_distinguishability.py.
+Panels produced (as separate elements, assembled into the figure by hand):
+- Extended Data Fig. 5a: images/ and ed_fig5a_montage_top_single.png,
+  ed_fig5a_montage_side_single.png and ed_fig5a_montage_side_sum.png, one
+  pore per condition seen from above and from the side, and the side views
+  of all pores summed (the article shows the SNAP-tag row).
+- Extended Data Fig. 5b: ed_fig5b_radius_vs_photons.png/.svg, ring radius
+  (mean +/- s.d.) with the published radii dotted.
+- Extended Data Fig. 5c: ed_fig5c_width_vs_photons.png/.svg, ring width.
+- Extended Data Fig. 5d: ed_fig5d_rings_resolved_vs_photons.png/.svg,
+  fraction of pores whose two rings are resolved in z (Ashman's D >
+  RESOLVED_ASHMAN_D).
+Also ed_fig5_precision_vs_photons, ed_fig5_ring_separation_vs_photons and
+ed_fig5_montage_top_sum.png (not in the article). Each plot has the fixed
+conditions on the left and the photon-limited sweep on the right, with a
+shared y axis.
 
-Conditions (SMLM, pore axis along z, random in-plane rotation):
-- fixed: lateral and axial precision set by hand (FIXED_PRECISIONS_NM):
-  5/5 nm (SMLM.yaml default, used in the other figures), 5/12.5 nm (axial
-  2.5 x lateral, a routine astigmatic 3D value, R2.15) and 10/10 nm
-  (conservative).
+What is simulated: the nuclear pore (PDB 7R5K, Nup96 C-terminal motif
+ELAVGSL) labelled with the three probes of the ring radius comparison
+(SNAP-tag; anti-GFP nanobody, degree of labelling 2; GFP at labelling
+efficiency 1 with an anti-GFP antibody) at the published labelling
+efficiencies 0.58, 0.613 and 0.653 (Thevathasan et al. 2019), as in
+edfig4bcde_radius.py. One pore per 600 x 600 x 100 nm field, pore axis
+along z, random in-plane rotation, SMLM with 5 localisations per
+fluorophore on average (SMLM.yaml default).
+
+Conditions:
+- fixed: lateral/axial precision FIXED_PRECISIONS_NM: 5/5 nm (SMLM.yaml
+  default, used in the other figures), 5/12.5 nm (axial 2.5 x lateral, as
+  in astigmatic 3D SMLM) and 10/10 nm; FIXED_PHOTONS photons per
+  localisation (brightness only).
 - photon_limited: the lateral precision follows from the photons per
-  localisation (Mortensen et al. 2010, SMLM.yaml camera and background
-  parameters), the axial precision is axial_precision_ratio (2.5) x lateral.
-  Photons per localisation are swept (PHOTONS_PER_LOCALISATION) by setting the
-  exposure time: photons = fluorophore photons per second x exposure.
+  localisation (Mortensen et al. 2010) with the SMLM.yaml camera
+  parameters (PSF s.d. 100 nm, 100 nm pixels, 10 background photons per
+  pixel, excess noise factor 1); axial precision 2.5 x lateral. Photons per
+  localisation PHOTONS_PER_LOCALISATION (250 to 10,000) are set through the
+  exposure time (photons = fluorophore photons per second x exposure),
+  giving 11.1/27.9 nm at 250 photons to 1.4/3.5 nm at 10,000.
 
-For each probe and condition, N independent realisations (one pore each):
-- lateral: ring radius and width from a circle fit to the localisations seen
-  from above (pores covering at least MIN_CORNERS of the eight corners, as in
-  figS2_npc_three_labels.py).
-- axial: separation of the cytoplasmic and nuclear rings, from a
-  two-component Gaussian mixture fitted to the z of the localisations (no
-  ground truth used), and Ashman's D; the rings count as resolved when
-  D > 2. The separation of the two rings of emitters is the ground truth.
+For each probe and condition, N_REALISATIONS pores (one each):
+- lateral: ring radius and width (s.d. of the distances to the centre)
+  from an algebraic circle fit to the localisations seen from above
+  (ring_measures). Only pores whose localisations cover at least
+  MIN_CORNERS of the eight sectors around the true pore centre (fitted to
+  the fluorophores) are used.
+- axial: a two-component Gaussian mixture fitted to the z of the
+  localisations (no ground truth used); ring separation is the distance
+  between the two means, and Ashman's D = sqrt(2) |mu1 - mu2| /
+  sqrt(s1^2 + s2^2). The rings count as resolved when D > 2. The
+  separation of the two fluorophore rings (split at their mean z) is the
+  ground truth.
+The single-pore image of each condition is the scored pore (among those
+used for both measures) closest to the median Ashman's D and ring radius
+of its condition, each in units of its s.d.
 
-Outputs (in <vlab4mic_outputs>/<date>_npc_precision_modes/), elements for
-assembling the figure:
-- images/: per condition and probe, the SMLM image seen from above (VLab4Mic
-  rendering) and the side view (x-z, localisations rendered with a Gaussian of
-  the lateral and axial precision), for one pore and summed over all
-  realisations, as 32-bit TIFF (pixel size in the metadata). The single pore
-  is the one closest to the median Ashman's D and ring radius of its
-  condition (each in units of its s.d.). Plus overview
-  montages (png) with scale bars.
-- plots (png and svg, editable text): precision vs photons, ring radius vs
-  photons (published radii dotted), ring width vs photons, ring separation
-  and fraction of pores with resolved rings vs photons. Each plot has the
-  fixed conditions in a left panel and the photon-limited sweep on the
-  right, with a shared y axis.
-- csv: one row per pore, a summary per probe and condition, and the
-  precision curve.
+Outputs, in <vlab4mic_outputs>/<date>ed_fig5/:
+- images/: per view (top: VLab4Mic rendering; side: x-z, localisations
+  rendered with a Gaussian of the lateral and axial precision), kind
+  (single pore, sum over all pores), condition and probe, a 32-bit TIFF
+  with the pixel size in the metadata; ed_fig5a_montage_<view>_<kind>.png
+  (ed_fig5_montage_top_sum.png) with a 50 nm scale bar.
+- plots (png and svg, editable text), listed above.
+- ed_fig5_pores.csv (one row per pore), ed_fig5_summary.csv (one row per
+  probe and condition) and ed_fig5_precision_curve.csv.
+The parameters of each probe are saved in the VLab4Mic output directory
+(<date>_ed_fig5_<probe>_parameters.yml).
 
-Set VLAB4MIC_N_REALISATIONS to change the number of realisations (default 100).
+Run:   python ed_fig5_precision_analysis.py
+Set VLAB4MIC_N_REALISATIONS to change the number of realisations (default
+100; e.g. 5 for a quick run).
+
+Runtime and memory: 3 probes x 9 conditions x 100 pores, in one process.
+The top and side images of every pore are kept in memory until the end of
+each condition. It takes a long time on a laptop; run one figure script at
+a time.
 """
 
 import os
@@ -63,7 +93,7 @@ from vlab4mic.utils.transform.points_transforms import photon_limited_lateral_pr
 
 N_REALISATIONS = int(os.environ.get("VLAB4MIC_N_REALISATIONS", 100))
 RANDOM_SEED = 44
-OUTPUT_NAME = "npc_precision_modes"
+OUTPUT_NAME = "ed_fig5"
 
 STRUCTURE = "7R5K"
 SAMPLE_DIMENSIONS = [600, 600, 100]  # one pore at the centre of the field of view
@@ -88,8 +118,8 @@ PUBLISHED_RADIUS_NM = {
 LABEL_COLOURS = {"SNAP-tag": "C0", "anti-GFP nanobody": "C1", "anti-GFP antibody": "C2"}
 
 # fixed mode: (lateral, axial) precision in nm. 5/5: SMLM.yaml default, used in the other
-# figures (e.g. the ring radii of figS2_npc_three_labels.py); 5/12.5: routine astigmatic 3D
-# (axial 2.5 x lateral, R2.15); 10/10: a conservative precision
+# figures (e.g. the ring radii of edfig4bcde_radius.py); 5/12.5: routine astigmatic 3D
+# (axial 2.5 x lateral); 10/10: a conservative precision
 FIXED_PRECISIONS_NM = [(5, 5), (5, 12.5), (10, 10)]
 FIXED_PHOTONS = 1000  # photons per localisation in the fixed mode (brightness only)
 # photon-limited mode: photons per localisation (dSTORM with AF647: ~1000-5000)
@@ -103,6 +133,7 @@ FIXED_CONDITIONS = [c for c, s in CONDITIONS.items() if s["precision_model"] == 
 
 
 def condition_title(condition):
+    """Title of a condition in the plots: the fixed precisions, or the photons per localisation."""
     s = CONDITIONS[condition]
     if s["precision_model"] == "fixed":
         return f"fixed {s['lateral']:g}/{s['axial']:g} nm"
@@ -162,6 +193,7 @@ def distance_to_median(measures, all_measures, keys=("ashman_d", "radius_nm")):
 
 
 def crop_centre(image, pixel_nm):
+    """CROP_NM around the image centre (where the pore is)."""
     half = int(round(CROP_NM / pixel_nm / 2))
     r, c = image.shape[0] // 2, image.shape[1] // 2
     return image[r - half:r + half, c - half:c + half]
@@ -179,6 +211,7 @@ def render_side(points, lateral_nm, axial_nm):
 
 
 def save_tif(path, image, pixel_nm):
+    """Save a 32-bit ImageJ TIFF with the pixel size (nm) in its metadata, in micrometres."""
     tifffile.imwrite(path, np.asarray(image, dtype=np.float32), imagej=True,
                      resolution=(1000 / pixel_nm, 1000 / pixel_nm), metadata={"unit": "um"})
 
@@ -236,11 +269,11 @@ for i, (label, probes) in enumerate(LABELS.items()):
 out_dir = os.path.join(experiment.output_directory, experiment.date_as_string + OUTPUT_NAME)
 image_dir = os.path.join(out_dir, "images")
 os.makedirs(image_dir, exist_ok=True)
-prefix = os.path.join(out_dir, OUTPUT_NAME + "_")
+prefix = os.path.join(out_dir, "")  # the outputs are named <out_dir>/<name>
 
 # tables
 results = pd.DataFrame(rows)
-results.to_csv(prefix + "pores.csv", index=False)
+results.to_csv(prefix + "ed_fig5_pores.csv", index=False)
 groups = results.groupby(["label", "condition"], sort=False)
 summary = groups.agg(
     precision_model=("precision_model", "first"), photons=("photons", "first"),
@@ -259,7 +292,7 @@ summary["ring_separation_sd"] = axial.ring_separation_nm.std()
 summary["fraction_rings_resolved"] = axial.ashman_d.apply(lambda d: np.mean(d > RESOLVED_ASHMAN_D))
 summary["published_radius"] = [PUBLISHED_RADIUS_NM[l][0] for l in summary.index.get_level_values("label")]
 summary["published_sd"] = [PUBLISHED_RADIUS_NM[l][1] for l in summary.index.get_level_values("label")]
-summary.to_csv(prefix + "summary.csv")
+summary.to_csv(prefix + "ed_fig5_summary.csv")
 print(summary.to_string())
 
 # precision curve of the photon-limited mode (SMLM.yaml parameters, as recorded by the simulation)
@@ -272,10 +305,11 @@ lateral_curve = np.array([photon_limited_lateral_precision(
     for n in photon_axis])
 axial_curve = lateral_curve * params["axial_precision_ratio"]
 pd.DataFrame(dict(photons_per_localisation=photon_axis, lateral_precision_nm=lateral_curve,
-                  axial_precision_nm=axial_curve)).to_csv(prefix + "precision_curve.csv", index=False)
+                  axial_precision_nm=axial_curve)).to_csv(prefix + "ed_fig5_precision_curve.csv", index=False)
 
 
 def save_plot(fig, name):
+    """Save a figure as png and svg, and close it."""
     for ext in ("png", "svg"):
         fig.savefig(prefix + name + "." + ext, dpi=300, bbox_inches="tight")
     plt.close(fig)
@@ -313,7 +347,7 @@ ax_sweep.legend(handles=[plt.Line2D([], [], color="k", marker="o", label="latera
                          plt.Line2D([], [], color="k", marker="o", markerfacecolor="white",
                                     linestyle="--", label="axial")],
                 fontsize=7, frameon=False, loc="upper left", bbox_to_anchor=(1.02, 1))
-save_plot(fig, "precision_vs_photons")
+save_plot(fig, "ed_fig5_precision_vs_photons")
 
 
 def plot_vs_photons(column, sd_column, ylabel, name, reference=None):
@@ -341,12 +375,12 @@ def plot_vs_photons(column, sd_column, ylabel, name, reference=None):
     save_plot(fig, name)
 
 
-plot_vs_photons("radius_mean", "radius_sd", "ring radius (nm)", "radius_vs_photons", PUBLISHED_RADIUS_NM)
-plot_vs_photons("width_mean", "width_sd", "ring width (nm)", "width_vs_photons")
+plot_vs_photons("radius_mean", "radius_sd", "ring radius (nm)", "ed_fig5b_radius_vs_photons", PUBLISHED_RADIUS_NM)
+plot_vs_photons("width_mean", "width_sd", "ring width (nm)", "ed_fig5c_width_vs_photons")
 plot_vs_photons("ring_separation_mean", "ring_separation_sd", "ring separation in z (nm)",
-                "ring_separation_vs_photons")
+                "ed_fig5_ring_separation_vs_photons")
 plot_vs_photons("fraction_rings_resolved", None, f"pores with resolved rings (D > {RESOLVED_ASHMAN_D})",
-                "rings_resolved_vs_photons")
+                "ed_fig5d_rings_resolved_vs_photons")
 
 # images: one tif per view, kind, condition and probe, and one montage per view and kind
 for (view, kind, condition, label), image in images.items():
@@ -374,7 +408,9 @@ for view in ("top", "side"):
         axes[-1, -1].add_artist(AnchoredSizeBar(axes[-1, -1].transData, SCALEBAR_NM, f"{SCALEBAR_NM} nm",
                                                 "lower right", color="white", frameon=False, size_vertical=1.5,
                                                 fontproperties=FontProperties(size=7)))
-        fig.savefig(prefix + f"montage_{view}_{kind}.png", dpi=300, bbox_inches="tight")
+        # top_sum is not in the article; the other montages are Extended Data Fig. 5a
+        figure_id = "ed_fig5" if (view, kind) == ("top", "sum") else "ed_fig5a"
+        fig.savefig(prefix + f"{figure_id}_montage_{view}_{kind}.png", dpi=300, bbox_inches="tight")
         plt.close(fig)
 
 print("Outputs in", out_dir)

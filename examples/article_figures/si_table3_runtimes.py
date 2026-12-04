@@ -1,26 +1,36 @@
-"""Supp. Table S7: run times of the Fig. 2 analysis.
+"""Supp. Table S3: run times of the Fig. 2 analysis.
 
-Times the clathrin distinguishability analysis of Fig. 2 with the same
-models, probe, geometry, sweep machinery and scoring
-(fig2_clathrin_distinguishability.py), on the current machine:
+Times the clathrin distinguishability analysis of Fig. 2 with the models,
+probe, geometry, sweep machinery and scoring of fig2_distinguishability.py
+(imported as a module), on the current machine:
 
-1. one realisation of one lattice imaged in five imaging methods;
-2. one Fig. 2 condition (reference: 100% labelling, structural integrity 1):
-   N realisations of each lattice in five imaging methods;
-3. scoring that condition (classifier, bootstrap and permutation test);
-4. the whole Fig. 2 run (every sweep block for both lattices), simulation
-   and scoring timed separately. Set VLAB4MIC_TIME_FULL_RUN=0 to skip it.
+1. one realisation of the dome lattice imaged in five imaging methods
+   (Widefield, Confocal, AiryScan, STED, SMLM);
+2. one Fig. 2 condition (the reference: labelling efficiency 1, structural
+   integrity 1): N realisations of each lattice in five imaging methods,
+   in one process;
+3. scoring that condition (5-fold cross-validation, 1,000 bootstrap
+   resamples and a permutation test);
+4. the whole Fig. 2 run (every sweep block of fig2_distinguishability.py
+   for both lattices, in VLAB4MIC_N_WORKERS processes), simulation and
+   scoring timed separately. Set VLAB4MIC_TIME_FULL_RUN=0 to skip it.
 
 The hardware, software versions, number of worker processes, number of
 simulated images and peak memory are recorded with each time.
 
-Outputs, in the VLab4Mic output directory: <date>tableS7_runtimes.csv
-(one row per task; source data for Supp. Table S7).
+Output, in the VLab4Mic output directory: <date>si_table3_runtimes.csv
+(one row per task; source data for Supp. Table S3).
 
-Run:   python tableS7_runtimes.py
-Environment variables: as fig2_clathrin_distinguishability.py
-(VLAB4MIC_N_REALISATIONS, VLAB4MIC_N_PERMUTATIONS, VLAB4MIC_N_WORKERS), and
-VLAB4MIC_TIME_FULL_RUN (1).
+Run:   python si_table3_runtimes.py
+Environment variables: as fig2_distinguishability.py
+(VLAB4MIC_N_REALISATIONS (100), VLAB4MIC_N_PERMUTATIONS (200),
+VLAB4MIC_N_WORKERS (1)), and VLAB4MIC_TIME_FULL_RUN (1).
+
+Run time and memory: task 4 repeats the whole Fig. 2 simulation and
+scoring (33 min with 16 processes on the workstation of Supp. Table S3).
+Each worker process needs about 4 GB of memory (see
+fig2_distinguishability.py), so choose VLAB4MIC_N_WORKERS to suit the
+machine.
 """
 
 import os
@@ -127,6 +137,8 @@ def simulate_condition(path, n_realisations, modalities, seed):
 
 
 def score(features, by):
+    """Distinguishability of dome and flat lattices for each group of by,
+    scored as in Fig. 2."""
     return distinguishability_from_features(
         features, "model", ("dome", "flat"), fig2.FEATURES, by=by, controls=fig2.CONTROLS,
         replicate_column="Replica", n_permutations=fig2.N_PERMUTATIONS,
@@ -135,6 +147,8 @@ def score(features, by):
 
 
 def main():
+    """Time each task and save the times with the hardware and software
+    details."""
     rows = []
 
     def record(task, settings, seconds, n_images, n_conditions, n_realisations):
@@ -218,7 +232,7 @@ def main():
         results["git_commit"] = ""
     results["date"] = datetime.now().strftime("%Y-%m-%d")
     prefix = os.path.join(str(output_path), ExperimentParametrisation().date_as_string)
-    path = prefix + "tableS7_runtimes.csv"
+    path = prefix + "si_table3_runtimes.csv"
     results.to_csv(path, index=False)
     print(results.to_string(index=False))
     print(f"saved {path}")

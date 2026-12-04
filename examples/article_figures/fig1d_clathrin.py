@@ -1,3 +1,36 @@
+"""Fig. 1d: user-assembled dome and flat clathrin lattices, labelled and imaged.
+
+Downloads the dome and flat clathrin lattice models assembled in ChimeraX
+from 3IYV triskelions (Zenodo record 20719843, Dome_model_v2.0.cif and
+Flat_lattice_model_v2.0.cif) and simulates one lattice of each in a
+500 x 500 x 10 nm field, random seed 24. Both lattices are labelled with a
+primary antibody (Antibody template) against the heavy chain sequence ATETQ,
+degree of labelling 4, with the paratope placed on the epitope (distance to
+epitope 0, not the 1 nm of the template used in Fig. 2). Target normals are
+fitted to local planes of neighbouring sites. Labelling efficiency and
+structural integrity are 1 (defaults).
+
+Geometry: both lattices keep a fixed orientation (no random orientation);
+the dome is not rotated and the flat lattice is rotated in-plane by 85 deg.
+The random tilt of the ventral geometry used in Fig. 2 is not applied.
+
+Each lattice is imaged by widefield, confocal, Airyscan, STED and SMLM at
+the defaults of Supp. Table S4, except a 1000 nm depth of field for STED and
+SMLM. The Fig. 1d legend shows only STED and SMLM; the overlays on the
+platinum-replica EM reference are not made by this script.
+
+Run:   python fig1d_clathrin.py
+The CIF files are cached in <temp dir>/vlab4mic_fig1d_ccs.
+
+Outputs, in the VLab4Mic output directory (~/vlab4mic_outputs), each
+prefixed with the date:
+- fig1d_ccs_DOME_labelled_structure.png and
+  fig1d_ccs_FLAT_labelled_structure.png: model atoms, epitopes and the
+  labelled lattice, seen from above;
+- fig1d_ccs_DOME_image_simulation.png and
+  fig1d_ccs_FLAT_image_simulation.png: the five simulated images, with a
+  200 nm scale bar on the SMLM image.
+"""
 from vlab4mic import experiments
 import matplotlib.pyplot as plt
 import numpy as np
@@ -12,7 +45,7 @@ import requests
 
 
 DOWNLOAD_HEADERS = {
-    "User-Agent": "VLab4Mic/0.1 fig4_ccs downloader",
+    "User-Agent": "VLab4Mic/0.1 fig1d_ccs downloader",
     "Accept": "application/octet-stream,*/*",
 }
 
@@ -24,7 +57,8 @@ def download_cif_file(
     chunk_size: int = 1024 * 1024,
 ) -> str:
     """
-    Download a CIF file from a URL and save it to a temporary directory.
+    Download a CIF file from a URL into a cache folder in the temporary
+    directory (vlab4mic_fig1d_ccs), reusing a complete cached copy.
     
     Parameters
     ----------
@@ -47,7 +81,7 @@ def download_cif_file(
     Exception
         If the download fails (connection error, HTTP error, etc.).
     """
-    cache_dir = Path(tempfile.gettempdir()) / "vlab4mic_fig4_ccs"
+    cache_dir = Path(tempfile.gettempdir()) / "vlab4mic_fig1d_ccs"
     cache_dir.mkdir(parents=True, exist_ok=True)
 
     filename = Path(unquote(urlparse(url).path)).name or "structure.cif"
@@ -129,10 +163,9 @@ def download_cif_file(
 
 ########################## 
 random_seed = 24
-# ventral geometry: lattices lie on the coverslip (axis along +z) with a
-# random tilt of up to MAX_TILT_DEG and a random in-plane rotation
-# maximum random tilt of the lattices on the coverslip (degrees); no
-# published reference for this value, set VLAB4MIC_MAX_TILT_DEG to change it
+# maximum random tilt of the lattices on the coverslip (degrees), read from
+# VLAB4MIC_MAX_TILT_DEG. Not used at present: the orientation_tilt_max
+# arguments below are commented out, so the lattices are not tilted
 MAX_TILT_DEG = float(os.environ.get("VLAB4MIC_MAX_TILT_DEG", 10))
 dome_url = "https://zenodo.org/records/20719843/files/Dome_model_v2.0.cif"
 flat_url = "https://zenodo.org/records/20719843/files/Flat_lattice_model_v2.0.cif"
@@ -204,7 +237,7 @@ my_experiment.particle.gen_axis_plot(
  xlim=[-1250,1250], ylim=[-1250,1250], zlim=[0,1000]
 )
 
-filename = my_experiment.date_as_string + 'vlab4mic_ccs_DOME_labelled_structure.png'
+filename = my_experiment.date_as_string + 'fig1d_ccs_DOME_labelled_structure.png'
 filename2 = os.path.join(my_experiment.output_directory, filename)
 fig.savefig(filename2,dpi=300, bbox_inches='tight')
 plt.close()
@@ -231,7 +264,7 @@ scalebar = AnchoredSizeBar(ax.transData,
                            size_vertical=hight_px)
 ax.add_artist(scalebar)
 
-filename = my_experiment.date_as_string + 'vlab4mic_ccs_DOME_image_simulation.png'
+filename = my_experiment.date_as_string + 'fig1d_ccs_DOME_image_simulation.png'
 filename2 = os.path.join(my_experiment.output_directory, filename)
 fig.savefig(filename2,dpi=300, bbox_inches='tight')
 plt.close()
@@ -286,7 +319,7 @@ my_experiment.particle.gen_axis_plot(
  xlim=[-1250,1250], ylim=[-1250,1250], zlim=[0,1000],
 )
 
-filename = my_experiment.date_as_string + 'vlab4mic_ccs_FLAT_labelled_structure.png'
+filename = my_experiment.date_as_string + 'fig1d_ccs_FLAT_labelled_structure.png'
 filename2 = os.path.join(my_experiment.output_directory, filename)
 fig.savefig(filename2,dpi=300, bbox_inches='tight')
 plt.close()
@@ -313,7 +346,7 @@ scalebar = AnchoredSizeBar(ax.transData,
                            size_vertical=hight_px)
 ax.add_artist(scalebar)
 
-filename = my_experiment.date_as_string + 'vlab4mic_ccs_FLAT_image_simulation.png'
+filename = my_experiment.date_as_string + 'fig1d_ccs_FLAT_image_simulation.png'
 filename2 = os.path.join(my_experiment.output_directory, filename)
 fig.savefig(filename2,dpi=300, bbox_inches='tight')
 plt.close()

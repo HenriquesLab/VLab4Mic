@@ -1,3 +1,47 @@
+"""STED column of Extended Data Fig. 3a/b/c: NPCs placed at the local maxima of an experimental STED image.
+
+This script makes the STED experimental and simulated images that
+ed_fig3abc_quantifications.py assembles into Extended Data Fig. 3 (a: images,
+b: intensity histograms, c: cumulative distributions and Wasserstein W1 distance).
+
+What it does
+- Downloads the experimental STED image of Nup96-GFP from Thevathasan et al. 2019
+  (BioImage Archive S-BIAD8, Gallery Fig 1/STED/GFP_Gallery-STED_181026_1.tif)
+  and keeps a central crop of 400 x 400 pixels (6 µm at 15 nm per pixel).
+- Detects local maxima in the crop (background 32768, Gaussian smoothing sigma 2 px,
+  threshold 4, minimum distance 90 nm) and places one NPC at each maximum.
+- NPC model: PDB 7R5K, labelled at the Nup96 C-terminus (sequence ELAVGSL) with the
+  anti-GFP nanobody template ("GFP_w_nanobody", degree of labelling 2) at a labelling
+  efficiency of 0.613, random in-plane rotation, random seed 24.
+- Simulates STED with a PSF sigma of 15 nm lateral and 20 nm axial, PSF voxel 5 nm,
+  depth of field 100 nm, pixel size 15 nm, exposure time 0.2 ms and detection
+  efficiency (binomial p) 0.7. The PSF stack is cut to +-4 sigma to limit memory.
+- Fits circles (Hough transform, radius 40-70 nm) to both images and plots the radii;
+  this is a side analysis, not part of Extended Data Fig. 3.
+- Computes per-image intensity histograms (minimum subtracted, up to the 99.9th
+  percentile, and normalised to it) as a quick check; the histograms of the figure are
+  recomputed by ed_fig3abc_quantifications.py from the saved TIFF files.
+
+How to run
+    python ed_fig3abc_sted.py
+Run the five method scripts (ed_fig3abc_widefield.py, ed_fig3abc_confocal.py,
+ed_fig3abc_airyscan.py, ed_fig3abc_sted.py, ed_fig3abc_smlm.py) in any order, one
+at a time, then ed_fig3abc_quantifications.py, which reads the TIFF files below.
+Needs an internet connection to download the experimental image.
+
+Runtime and memory
+The 3D convolution of this 6 µm field needs about 12 GB of RAM or more, even with the
+trimmed PSF. Do not run several of these scripts in parallel.
+
+Outputs, in YYYYMMDD_ed_fig3_sted/ of the VLab4Mic output directory (~/vlab4mic_outputs,
+or VLAB4MIC_OUTPUT_DIR if set); every file name starts with YYYYMMDD_ed_fig3_sted
+- _experimental.tif, _simulated.tif: experimental crop and simulated image (float32,
+  ImageJ TIFF with the pixel size), the inputs of ed_fig3abc_quantifications.py
+- _measurements.csv and YYYYMMDD_ed_fig3_sted.png: circle-fit radii and the images
+  side by side
+- _intensity_histograms.png, _intensity_histograms.csv,
+  _intensity_histograms_summary.csv: per-image intensity histograms
+"""
 from vlab4mic import experiments
 from vlab4mic.analysis import metrics
 import pandas as pd
@@ -17,7 +61,7 @@ structure = "7R5K"
 probe_template = "GFP_w_nanobody"
 probe_target_type = "Sequence"
 probe_target_value = "ELAVGSL" # Sequence in the C-terminal of Nup96
-# Published labelling efficiency (Thevathasan et al. 2019), as in fig2_npc_panel
+# Published labelling efficiency (Thevathasan et al. 2019), as in archived/npc_panel.py
 gfp_nanobody_labelling_efficiency = 0.613  # Nup96-GFP + anti-GFP nanobody
 probe_DoL = 2
 modalities = ["STED", ]
@@ -41,14 +85,14 @@ _1, _2, experiment = experiments.image_vsample(
     probe_DoL=probe_DoL,
     labelling_efficiency=gfp_nanobody_labelling_efficiency,
     multimodal=modalities,
-    random_rotations=True,  # as in fig2_npc_panel
+    random_rotations=True,  # random in-plane rotation, as in archived/npc_panel.py
     clear_experiment=True,
     run_simulation=False,
     random_seed=random_seed
 )
-results_directory = os.path.join(experiment.output_directory, experiment.date_as_string + 'NPC_quantification_STED')
+results_directory = os.path.join(experiment.output_directory, experiment.date_as_string + 'ed_fig3_sted')
 os.makedirs(results_directory, exist_ok=True)
-output_prefix = os.path.join(results_directory, experiment.date_as_string + 'NPC_quantification_STED')
+output_prefix = os.path.join(results_directory, experiment.date_as_string + 'ed_fig3_sted')
 
 # Get a crop of the experimental image to reduce the field of view
 experimental_img = np.array(img_tif, dtype=int)
@@ -113,8 +157,10 @@ if images["STED"]["ch0"][0].min() < 0:
     images["STED"]["ch0"][0] += -images["STED"]["ch0"][0].min()
 
 def to_uint8(img):
-    # scale the full intensity range to 0-255; casting 16-bit data to uint8
-    # directly wraps values modulo 256
+    """Image scaled from its minimum to its maximum onto 0-255, as uint8, for the circle fit.
+
+    Casting 16-bit data to uint8 directly would wrap values modulo 256.
+    """
     img = np.asarray(img, dtype=float)
     img = img - img.min()
     return np.uint8(img / img.max() * 255) if img.max() > 0 else np.uint8(img)

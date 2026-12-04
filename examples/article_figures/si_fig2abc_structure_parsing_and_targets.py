@@ -1,3 +1,26 @@
+"""Supp. Fig. S2a-c: structure parsing and target selection.
+
+Parses the HIV-1 capsid (PDB 3J3Y) and the nuclear pore complex (PDB 7R5K)
+with generate_virtual_sample (random seed 24) and draws their atoms and
+target sites. No image is simulated. Four figures are saved, in the
+VLab4Mic output directory:
+
+a) <date>si_fig2a_structure_parsing_asymmetricUnits.png: atoms of the full
+   assembly of each structure (about 10,000 atoms drawn), top view.
+b) <date>si_fig2b_structure_specific_targets.png: sequence targets in blue,
+   SPRTLNA in the HIV-1 capsid (template HIV_capsid_p24_direct) and
+   ELAVGSL, the Nup96 C-terminus, in the NPC (template
+   NPC_Nup96_Cterminal_direct), top view.
+b) <date>si_fig2b_structure_NHS.png: lysine targets of both structures
+   (NHS_ester template, labelling efficiency 1), top view, atoms hidden.
+c) <date>si_fig2c_NPC_two_targets.png: the NPC with two targets, Nup96
+   C-terminus (ELAVGSL, blue) and Nup107 C-terminus (GYEIQ, orange), in
+   top and lateral views.
+
+Run:     python si_fig2abc_structure_parsing_and_targets.py
+Cost:    light to moderate; both structures are kept in memory.
+"""
+
 from vlab4mic import experiments
 import matplotlib.pyplot as plt
 from vlab4mic.utils.sample import arrays
@@ -39,7 +62,7 @@ for i, experiment_name in enumerate(experiment_examples.keys()):
         )
     
 plt.tight_layout()
-filename = experiment_examples["HIV"].date_as_string + 'figS_structure_parsing_asymmetricUnits.png'
+filename = experiment_examples["HIV"].date_as_string + 'si_fig2a_structure_parsing_asymmetricUnits.png'
 filename2 = os.path.join(experiment_examples["HIV"].output_directory, filename)
 fig.savefig(filename2,dpi=300, bbox_inches='tight')
 plt.close()
@@ -68,7 +91,7 @@ for i, experiment_name in enumerate(experiment_examples.keys()):
     title = "Structure: " + experiment_name + " \n Probe: " + probe_template
     ax.set_title(title)
 
-filename = experiment_examples["HIV"].date_as_string + 'figS_structure_specific_targets.png'
+filename = experiment_examples["HIV"].date_as_string + 'si_fig2b_structure_specific_targets.png'
 filename2 = os.path.join(experiment_examples["HIV"].output_directory, filename)
 fig.savefig(filename2,dpi=300, bbox_inches='tight')
 plt.close()
@@ -114,7 +137,7 @@ experiment_examples["NPC"].structure.show_target_labels(
     axis_object=ax,
 )
 ax.set_title("Lateral view")
-filename = experiment_examples["NPC"].date_as_string + 'figS_NPC_two_targets.png'
+filename = experiment_examples["NPC"].date_as_string + 'si_fig2c_NPC_two_targets.png'
 filename2 = os.path.join(experiment_examples["NPC"].output_directory, filename)
 fig.savefig(filename2,dpi=300, bbox_inches='tight')
 plt.close()
@@ -147,7 +170,7 @@ for i, experiment_name in enumerate(experiment_examples.keys()):
         reference_point = False,
         )
 
-filename = experiment_examples["NPC"].date_as_string + 'figS_structure_NHS.png'
+filename = experiment_examples["NPC"].date_as_string + 'si_fig2b_structure_NHS.png'
 filename2 = os.path.join(experiment_examples["NPC"].output_directory, filename)
 fig.savefig(filename2,dpi=300, bbox_inches='tight')
 plt.close()

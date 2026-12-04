@@ -1,16 +1,69 @@
 """
-Combined STED and SMLM VLab4Mic simulations: NUP96 with Nanobody probe, 4 DoL, variable LE.
+Extended Data Fig. 8a-c: photobleaching and hand-off of VLab4Mic positions to pySTED and ThunderSTORM.
 
-Runs four experiments (STED 50%, STED 100%, SMLM 50%, SMLM 100%) and immediately
-post-processes the resulting CSVs into 2D accumulation maps (.npy + .tif).
-STED experiments are further processed through pysted to simulate realistic STED imaging.
+(Previously figS8_simulator_handoffs_vlab4mic.py.)
 
-Hardcoded parameters - no YAML loading required.
+Runs four VLab4Mic experiments on one nuclear pore complex (7R5K), labelled
+with a nanobody against the Nup96 C-terminus (Nanobody template, target
+sequence LAVGS, distance to epitope 1 nm, 4 fluorophores per nanobody on
+average) at 50% and 100% labelling efficiency, with random seed 24, in a
+1000 x 1000 x 100 nm field:
 
-Structure: 7R5K (Nuclear Pore Complex)
-Probe: Nanobody targeting LAVGS with AF647
-DoL: 4 (Degree of Labeling)
-Labelling efficiency: 0.5 (50%) and 1.0 (100%)
+- STED (ATTO647N): lateral PSF sigma 20 nm, axial 300 nm (5 nm PSF voxels),
+  100 nm depth of field, 10 nm pixels, 0.05 s exposure, noise on,
+  photobleaching rate 0.2 per frame. The photon yield is the ATTO647N default
+  (150000 per second, configs/fluorophores/ATTO647N.yaml). 100% LE: 100
+  frames; 50% LE: 1 frame.
+- SMLM (AF647): 5 nm lateral and axial localisation precision, 5
+  localisations per emitter on average, 2 nm pixels, 0.05 s exposure, 1
+  frame, noise on.
+
+Hand-offs:
+- pySTED (panels a and b). The STED emitter positions are written as a
+  ThunderSTORM-style CSV table, flattened onto a 1 um, 10 nm per pixel map
+  where each pixel holds the number of emitters (csv_to_npy), and passed to
+  pySTED (run_pysted_on_datamap): ATTO647N photophysics as in the pySTED
+  publication (Supp. Table S2), 635 nm excitation at 50 uW, 750 nm STED at
+  250 mW, 100 us pixel dwell time, 10 nm pixels, bleaching and Poisson noise
+  on. As for VLab4Mic, the 100% LE map is acquired for 100 frames and the 50%
+  LE map for 1 frame. This replaces the separate csv_to_npy.py and
+  general_acq_vlab.py (an adaptation of pySTED's general_acq.py) named in the
+  Methods; neither is in the repository.
+- ThunderSTORM (panel c). The SMLM localisations are exported as
+  ThunderSTORM-style CSV tables (export_positions) and flattened onto a 2 nm
+  per pixel map for display. The ThunderSTORM rendering (normalised Gaussians
+  of 5 nm, 2 nm pixels) is done by hand in ImageJ from the
+  *_localisations.csv file; it is not run by this script.
+
+Outputs, in the experiment output directory of VLab4Mic (<date> is the day
+of the run, <LE> is 50 or 100):
+- <date>_ed_fig8ab_NUP96_nb4DOL_<LE>pcLE_STED_ch0_photobleaching_simulation.tif:
+  VLab4Mic STED stack (panel a top row, 100% LE, frames 1, 5 and 10 picked by
+  hand; panel b middle).
+- <date>_ed_fig8b_NUP96_nb4DOL_<LE>pcLE_ATTO647N_emitters.csv, and its map
+  ..._emitters_2d.npy and .tif: emitter positions and the 10 nm emitter map
+  (panel b left).
+- <date>_ed_fig8ab_NUP96_nb4DOL_<LE>pcLE_ATTO647N_photobleaching_pySTED.tif:
+  pySTED stack (panel a bottom row, 100% LE; panel b right).
+- <date>_ed_fig8c_NUP96_nb4DOL_<LE>pcLE_SMLM_ch0_simulation.tif: VLab4Mic
+  SMLM image (panel c middle).
+- The files of export_positions, named <date>_ed_fig8c_NUP96_nb4DOL_<LE>pcLE_...
+  (parameters, emitters and localisations CSV tables) and the 2 nm
+  localisation map *_localisations_2d.tif (panel c left; the .npy is
+  deleted). The localisations CSV is the input to ThunderSTORM (panel c
+  right).
+Which LE is shown in panels b and c is not set here.
+
+Run (from examples/article_figures):
+    python ed_fig8abc_photobleaching_and_simulator_handoffs.py
+
+Requirements and runtime: needs pySTED (pip install pysted), which is not a
+VLab4Mic dependency. The slowest step is the pySTED acquisition of 100 frames
+with bleaching on the 100 x 100 pixel map of the 100% LE sample (not timed
+here). Memory use is modest: one particle, 100 x 100 pixel STED frames and a
+500 x 500 pixel SMLM image.
+
+Parameters are hardcoded below; no YAML file is read.
 """
 
 import os
@@ -148,6 +201,13 @@ def csv_to_npy(csv_path, pixelsize_nm=10, fov_nm=1000, save_tiff=True):
     """
     Convert vlab4mic CSV to 2D accumulation map with fixed field of view.
 
+    Flattens the x and y columns (nm) of a ThunderSTORM-style table onto a
+    square map of fov_nm / pixelsize_nm pixels, where each pixel holds the
+    number of positions rounded to it (z is ignored). The map is indexed
+    [x, y] and positions outside 0 to fov_nm are dropped. Writes
+    <csv stem>_2d.npy (and .tif) next to the CSV. This is the csv_to_npy.py
+    step of the pySTED hand-off described in the Methods.
+
     Args:
         csv_path: Path to input CSV file
         pixelsize_nm: Pixel size in nanometers
@@ -205,10 +265,21 @@ def run_pysted_on_datamap(datamap_path, output_dir, output_stem):
     """
     Run pysted STED simulation on a 2D datamap (.npy file).
 
+    The general_acq_vlab.py step of the Methods: an adaptation of pySTED's
+    general_acq.py example. Builds a pySTED microscope with the PYSTED_*
+    settings and ATTO647N photophysics, and acquires the emitter map with
+    bleaching. A map whose path contains "50pcLE" is acquired for 1 frame,
+    any other for PYSTED_NUM_FRAMES (100) frames; frame k uses seed
+    RANDOM_SEED + k. Prints the FWHM of the effective STED PSF.
+
     Args:
         datamap_path: Path to the .npy datamap file
         output_dir: Output directory for results
         output_stem: Output file stem (without extension)
+
+    Output:
+        <output_dir>/<output_stem>.tif, float32, one frame or a stack, with
+        a 10 nm pixel size in its resolution tags.
     """
     datamap_path = Path(datamap_path)
     output_dir = Path(output_dir)
@@ -397,7 +468,19 @@ def run_pysted_on_datamap(datamap_path, output_dir, output_stem):
 
 
 def run_sted_simulation_with_le(labelling_efficiency):
-    """Run STED simulation with specified labelling efficiency."""
+    """
+    Run STED simulation with specified labelling efficiency.
+
+    Builds the nanobody-labelled NPC with ATTO647N, sets the STED PSF
+    (STED_PSF_PARAMS), 10 nm pixels and photobleaching rate 0.2, and acquires
+    100 frames at 100% LE or 1 frame at 50% LE. Writes the STED image as a
+    TIFF and the emitter positions as a ThunderSTORM-style CSV per
+    fluorophore in the experiment output directory.
+
+    Returns:
+        (experiment, images, noiseless, emitters_csv_paths), the last a
+        dictionary of CSV paths by fluorophore.
+    """
 
     le_percent = int(labelling_efficiency * 100)
 
@@ -477,7 +560,7 @@ def run_sted_simulation_with_le(labelling_efficiency):
         noise=STED_ACQUISITION_PARAMS["noise"],
     )
 
-    # Set photobleaching rate (0.0 for 50% LE, 0.2 for 100% LE)
+    # Set photobleaching rate (0.2 for both labelling efficiencies)
     experiment.set_photobleaching_rate(STED_PROBE_FLUOROPHORE, bleach_rate)
     print(f"  Noise: {STED_ACQUISITION_PARAMS['noise']}, Photobleaching rate: {bleach_rate}")
 
@@ -501,7 +584,7 @@ def run_sted_simulation_with_le(labelling_efficiency):
 
     if "STED" in images:
         image_data = images["STED"]["ch0"]
-        tif_filename = f"{timestamp}_{experiment_id}_STED_ch0_photobleaching_simulation.tif"
+        tif_filename = f"{timestamp}_ed_fig8ab_{experiment_id}_STED_ch0_photobleaching_simulation.tif"
         tif_path = os.path.join(output_dir, tif_filename)
 
         try:
@@ -519,7 +602,7 @@ def run_sted_simulation_with_le(labelling_efficiency):
     try:
         field_emitters = experiment.exported_coordinate_field["field_emitters"]
         for fluorophore, emitters in field_emitters.items():
-            csv_filename = f"{timestamp}_{experiment_id}_{fluorophore}_emitters.csv"
+            csv_filename = f"{timestamp}_ed_fig8b_{experiment_id}_{fluorophore}_emitters.csv"
             csv_path = os.path.join(output_dir, csv_filename)
             write_localisation_table(csv_path, emitters, photons=None)
             emitters_csv_paths[fluorophore] = csv_path
@@ -535,7 +618,19 @@ def run_sted_simulation_with_le(labelling_efficiency):
 
 
 def run_smlm_simulation_with_le(labelling_efficiency):
-    """Run SMLM simulation with specified labelling efficiency."""
+    """
+    Run SMLM simulation with specified labelling efficiency.
+
+    Builds the nanobody-labelled NPC with AF647 and images it by SMLM (5 nm
+    lateral and axial precision, 5 localisations per emitter, 2 nm pixels,
+    1 frame). Writes the SMLM image as a TIFF and, with export_positions,
+    the parameters and the emitter and localisation tables (CSV) in the
+    experiment output directory.
+
+    Returns:
+        (experiment, images, noiseless, written_paths), the last the list of
+        files written by export_positions.
+    """
 
     le_percent = int(labelling_efficiency * 100)
 
@@ -624,7 +719,7 @@ def run_smlm_simulation_with_le(labelling_efficiency):
 
     if "SMLM" in images:
         image_data = images["SMLM"]["ch0"]
-        tif_filename = f"{timestamp}_{experiment_id}_SMLM_ch0_simulation.tif"
+        tif_filename = f"{timestamp}_ed_fig8c_{experiment_id}_SMLM_ch0_simulation.tif"
         tif_path = os.path.join(output_dir, tif_filename)
 
         try:
@@ -642,7 +737,7 @@ def run_smlm_simulation_with_le(labelling_efficiency):
     print("\nExporting ground-truth emitters and simulated localisations...")
     written_paths = []
     try:
-        written = experiment.export_positions(output_directory=output_dir, name=experiment_id)
+        written = experiment.export_positions(output_directory=output_dir, name=f"ed_fig8c_{experiment_id}")
         written_paths = written if written else []
         print(f"✓ Exported emitters and localisations for {experiment_id}")
         if written_paths:
@@ -718,8 +813,9 @@ if __name__ == "__main__":
                 else:
                     base_name = npy_stem
 
-                # Construct pysted output stem with photobleaching suffix (all runs have bleaching)
-                pysted_stem = f"{base_name}_photobleaching_pySTED"
+                # Construct pysted output stem with photobleaching suffix (all runs have bleaching);
+                # the pySTED stack is in panels a and b (ed_fig8ab), the emitter map in b (ed_fig8b)
+                pysted_stem = f"{base_name}_photobleaching_pySTED".replace("_ed_fig8b_", "_ed_fig8ab_", 1)
 
                 run_pysted_on_datamap(npy_path, output_dir, pysted_stem)
 

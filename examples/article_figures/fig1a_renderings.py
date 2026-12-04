@@ -1,3 +1,42 @@
+"""Fig. 1a: renderings for the VLab4Mic workflow, on the HIV-1 capsid.
+
+Builds one experiment with the HIV-1 capsid (PDB 3J3Y) labelled with the
+anti-p24 primary antibody template (mean degree of labelling 3, drawn per
+probe from a Poisson distribution), structural integrity clusters of 20 A
+(subunits) and 100 A (neighbouring subunits), and random seed 1. It renders:
+
+- the capsid atoms (grey), without and with the p24 epitopes (blue);
+- one antibody probe with its fluorophores (one Poisson draw of the degree
+  of labelling) on the antibody atoms;
+- one labelled capsid (epitopes and fluorophores);
+- eight labelled capsids, generated anew: four at structural integrity 1
+  and four at structural integrity 0.5 (labelling efficiency 1 throughout).
+
+It also simulates a 1000 x 1000 x 100 nm virtual sample with 30 randomly
+oriented capsids (at least 110 nm apart) in six imaging methods: widefield,
+confocal and Airyscan at their defaults; STED with 30 nm lateral PSF width,
+1000 nm depth of field and 0.001 s exposure; SMLM with 5 nm lateral and
+axial precision, 20 localisations per fluorophore, 2 nm pixels and 1000 nm
+depth of field; and a near-ideal "Reference" (0.001 nm precision, 30
+localisations per fluorophore, 2 nm pixels). This multimodal image row is
+not described in the Fig. 1a legend.
+
+No scale bars are drawn; they are added when the figure is assembled.
+
+Run:   python fig1a_renderings.py
+The 3J3Y assembly is large; parsing it and plotting the atoms take several
+GB of memory and some minutes.
+
+Outputs, in the VLab4Mic output directory (~/vlab4mic_outputs), each
+prefixed with the date:
+- fig1_hiv_modalities.png: the six simulated images, side by side (not
+  in the Fig. 1a legend, so it carries no panel letter);
+- fig1a_hiv_structure_epitopes.png: capsid atoms, without and with
+  epitopes;
+- fig1a_hiv_antibody.png: the antibody probe and its fluorophores;
+- fig1a_hiv_labelled_particle.png: one labelled capsid;
+- fig1a_hiv_labelled_particle_examples.png: the eight labelled capsids.
+"""
 from vlab4mic import experiments
 import matplotlib.pyplot as plt
 import os
@@ -53,7 +92,7 @@ for i, name in enumerate(modalities):
     ax.imshow(images[name]["ch0"][0], cmap="grey")
     ax.set_axis_off()
 
-filename = my_experiment.date_as_string + 'vlab4mic_hiv_modalities.png'
+filename = my_experiment.date_as_string + 'fig1_hiv_modalities.png'
 filename2 = os.path.join(my_experiment.output_directory, filename)
 fig.savefig(filename2,dpi=300, bbox_inches='tight')
 plt.close()
@@ -95,7 +134,7 @@ probe_template = list(my_experiment.probe_parameters.keys())[0]
 title = "Structure: 3J3Y \n Probe: " + probe_template
 title = title + "\n" + "Sequence: " + my_experiment.probe_parameters[probe_template]["target"]["value"]
 ax.set_title(title)
-filename = my_experiment.date_as_string + 'vlab4mic_hiv_structure_epitopes.png'
+filename = my_experiment.date_as_string + 'fig1a_hiv_structure_epitopes.png'
 filename2 = os.path.join(my_experiment.output_directory, filename)
 fig.savefig(filename2,dpi=300, bbox_inches='tight')
 plt.close()
@@ -117,7 +156,7 @@ my_experiment.particle.show_probe(
     random_seed=seed
     )
 
-filename = my_experiment.date_as_string + 'vlab4mic_hiv_antibody.png'
+filename = my_experiment.date_as_string + 'fig1a_hiv_antibody.png'
 filename2 = os.path.join(my_experiment.output_directory, filename)
 fig.savefig(filename2,dpi=300, bbox_inches='tight')
 plt.close()
@@ -145,7 +184,7 @@ my_experiment.particle.gen_axis_plot(
         axis_object=ax,
         with_normals=False,
         **hiv_antibody)
-filename = my_experiment.date_as_string + 'vlab4mic_hiv_labelled_particle.png'
+filename = my_experiment.date_as_string + 'fig1a_hiv_labelled_particle.png'
 filename2 = os.path.join(my_experiment.output_directory, filename)
 fig.savefig(filename2,dpi=300, bbox_inches='tight')
 plt.close()
@@ -181,7 +220,7 @@ for i in range(n_examples):
         emitter_plotsize=5,
         )
 
-filename = my_experiment.date_as_string + 'vlab4mic_hiv_labelled_particle_examples.png'
+filename = my_experiment.date_as_string + 'fig1a_hiv_labelled_particle_examples.png'
 filename2 = os.path.join(my_experiment.output_directory, filename)
 fig.savefig(filename2,dpi=300, bbox_inches='tight')
 plt.close()

@@ -1,3 +1,27 @@
+"""Supp. Fig. S4a-b: labelling efficiency and probe steric hindrance.
+
+Clathrin coat (PDB 1XI5) labelled at the heavy-chain sequence EQATETQ with
+the Antibody template (1HZH; DoL 4, paratope 10 Å from the epitope), random
+seed 24. Only the labelled particles are drawn (target sites and
+fluorophores); no image is simulated.
+
+a) Labelling efficiency 0.2, 0.4, 0.6, 0.8 and 1, with the steric
+   hindrance of the template ("estimate", see b).
+   Output: si_fig4a_LabellingEfficiency.pdf
+b) Labelling efficiency 1 with a steric hindrance (minimum distance between
+   labelled epitopes) of 0, 66.7, 133.3 and 200 Å, and "estimate": the
+   largest dimension of the probe model, i.e. the largest distance between
+   the atoms of the probe model (workflows.estimate_probe_size). Panel
+   titles give the value used, in Å.
+   Output: si_fig4b_ProbeHindrance.pdf
+
+Outputs are written to the VLab4Mic output directory. Needs IPython, which
+is used only to hide the build messages.
+
+Run:     python si_fig4_steric_size.py
+Cost:    light (labelled particles only).
+"""
+
 import matplotlib.pyplot as plt
 from vlab4mic import experiments
 import numpy as np
@@ -39,7 +63,7 @@ for n, efficiency in enumerate(np.linspace(start=0.2, stop=1, num=total)):
     title += " \n  Labelling Efficiency: " + str(efficiency)[0:4]
     ax.set_title(title)
 
-filename = os.path.join(experiment.output_directory, 'figS_LabellingEfficiency.pdf')
+filename = os.path.join(experiment.output_directory, 'si_fig4a_LabellingEfficiency.pdf')
 fig.savefig(filename, dpi=300, bbox_inches='tight')
 plt.close()
 
@@ -77,6 +101,6 @@ title += " \n  Labelling Efficiency: " + str(labelling_efficiency)[0:4]
 title += " \n  Estimated Steric Hindrance (A): " + str(experiment.particle.labels["Antibody"]["minimal_distance"])[0:6]
 ax.set_title(title)
 
-filename = os.path.join(experiment.output_directory, 'figS_ProbeHindrance.pdf')
+filename = os.path.join(experiment.output_directory, 'si_fig4b_ProbeHindrance.pdf')
 fig.savefig(filename, dpi=300, bbox_inches='tight')
 plt.close()

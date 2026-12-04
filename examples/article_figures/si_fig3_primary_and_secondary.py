@@ -1,3 +1,32 @@
+"""Supp. Fig. S3a-e: primary and secondary labelling.
+
+HIV-1 capsid (PDB 3J3Y) labelled at the sequence SPRTLNA with
+Antibody-template probes (1HZH), imaged with STED and SMLM at their default
+parameters (random seed 24; only the SMLM images are plotted). One 4 x 2
+figure is saved:
+
+a) primary antibody (DoL 4): labelled particle (target sites in blue) and
+   SMLM image.
+b) primary antibody plus a secondary nanobody (Nanobody template, DoL 2,
+   bound to the primary): labelled particle and SMLM image.
+c) primary antibody plus a secondary antibody (Antibody template, DoL 4,
+   wobble 15 degrees): labelled particle and SMLM image.
+d) primary plus a secondary antibody without wobble, side view. The
+   secondary has DoL 100 and its fluorophore sites are drawn in grey, so
+   they outline the probe model.
+e) as d, with a secondary wobble of 60 degrees.
+
+In b-e the primary keeps the Antibody template defaults. The probe models
+drawn on their own (left column of panels a-c in the legend) are not made
+by this script. SMLM images are centre crops (zoom 0.5) with 100 nm scale
+bars.
+
+Run:     python si_fig3_primary_and_secondary.py
+Cost:    moderate; the capsid is relabelled and imaged three times.
+Output, in the VLab4Mic output directory:
+<date>si_fig3abcde_primaryandsecondary_and_wobble.png
+"""
+
 from vlab4mic.experiments import image_vsample
 from vlab4mic.analysis import metrics
 from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
@@ -42,7 +71,7 @@ secondary_antibody = dict(
     probe_target_type = "Primary",
     probe_target_value = "Primary-HIV",
     probe_DoL=4,
-    probe_wobble_theta=15,  # secondary antibody wobble (Supp. Table S1)
+    probe_wobble_theta=15,  # secondary antibody wobble, as in Fig. 1b (Supp. Table S6)
 )
 ## create a plot 
 
@@ -205,7 +234,7 @@ experiment1.particle.gen_axis_plot(
 plt.tight_layout()
 
 # save figure
-name = experiment1.date_as_string + 'FigureS_primaryandsecondary_and_wobble.png'
+name = experiment1.date_as_string + 'si_fig3abcde_primaryandsecondary_and_wobble.png'
 filename = os.path.join(experiment1.output_directory, name)
 labelled_figure.savefig(filename, dpi=300, bbox_inches='tight')
 plt.close()

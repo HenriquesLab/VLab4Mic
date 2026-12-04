@@ -1,13 +1,22 @@
-"""Fig. 2 and Supp. Fig. S1: can domed and flat clathrin lattices be told apart by their aspect ratio and brightness?
+"""Fig. 2 (and the data of Extended Data Fig. 1): can domed and flat clathrin lattices be told apart by their aspect ratio and brightness?
 
 Each lattice is simulated with run_parameter_sweep. Every repetition is an
 independent realisation: one particle with its own random labelling,
 structural integrity, orientation, position and noise. The features of
 every image are computed by the sweep (feature_metrics) and collected, for
 both lattices, in one feature table with one row per image. The table is
-scored per condition with distinguishability_from_features: out-of-fold
-ROC AUC of a classifier with a 95% bootstrap interval, a null control (two
-random halves of the domes, expected 0.5) and a permutation p-value.
+scored per condition with distinguishability_from_features: standardised
+features, logistic regression under stratified 5-fold cross-validation,
+out-of-fold ROC AUC with a 95% bootstrap interval (1,000 resamples), a null
+control (two random halves of the domes, expected 0.5) and a permutation
+p-value (N_PERMUTATIONS permutations).
+
+Sample: the dome and flat lattice models (Zenodo record 20719843), one
+lattice per realisation in a FOV_NM x FOV_NM x 100 nm field, labelled with
+the Antibody template against the heavy chain sequence ATETQ (degree of
+labelling 4, template distance to epitope of 1 nm unless swept), imaged by
+widefield, confocal, Airyscan, STED and SMLM at the defaults of Supp. Table
+S4 unless swept. N_REALISATIONS realisations per lattice and condition.
 
 Features: aspect ratio and brightness. The aspect ratio is the ratio of
 the principal axes of the particle image (smoothed, background subtracted,
@@ -23,25 +32,50 @@ random tilt up to MAX_TILT_DEG and a random in-plane rotation; probe
 normals use the "local_plane" mode, correct on flat surfaces. Every
 particle is also placed at a random position (POSITION_JITTER_NM), so that
 particles do not all sit at the same position relative to the pixels.
-Uniform random orientations are a supplementary control.
+Uniform random orientations are a control (Fig. 2d).
 
-Conditions: a labelling efficiency x structural integrity grid (its point at
-1, 1 is the reference), a linkage error sweep, the lateral and axial PSF
-width of BLUR_MODALITY, and uniform orientations.
+Conditions (11 sweep blocks per lattice): a labelling efficiency x
+structural integrity grid (LABELLING_EFFICIENCIES x STRUCTURAL_INTEGRITIES,
+one block per labelling efficiency; its point at 1, 1 is the reference), a
+linkage error sweep (PROBE_OFFSETS_A, all methods), the lateral and axial
+PSF width of BLUR_MODALITY (LATERAL_BLUR_NM, AXIAL_BLUR_NM), and uniform
+orientations at labelling efficiency 1.
 
-Outputs, in the VLab4Mic output directory (<date>fig2_clathrin_...):
-features.csv (one row per image), distinguishability.csv (one row per
-condition and imaging method), settings.json, and the figures.
+Figure panels:
+- Fig. 2b heatmaps: fig2b_distinguishability_heatmaps.png (AUC against labelling
+  efficiency and structural integrity, one panel per method, colour scale
+  from 0.5). The example images of Fig. 2b and the outlines linking them
+  to heatmap cells are not drawn here (VLAB4MIC_SAVE_IMAGES=1 saves the
+  images); Fig. 2a is a schematic.
+- Fig. 2c: panel a of fig2cd_distinguishability.png (reference condition,
+  both features, each feature alone and the null control, per method).
+- Fig. 2d: panel b of fig2cd_distinguishability.png (ventral vs uniform).
+- Panels c-f of fig2cd_distinguishability.png (labelling efficiency,
+  structural integrity, linkage error, PSF width) are an overview; Extended
+  Data Fig. 1 is drawn from fig2_distinguishability.csv by
+  ed_fig1_clathrin_blur_linkage.py.
 
-Run:   python fig2_clathrin_distinguishability.py
+Outputs, in the VLab4Mic output directory (~/vlab4mic_outputs), each
+prefixed with the date: fig2_features.csv (one row per image),
+fig2_distinguishability.csv (one row per condition and imaging method),
+fig2_settings.json, fig2cd_distinguishability.png,
+fig2b_distinguishability_heatmaps.png and, with VLAB4MIC_SAVE_IMAGES=1, a
+fig2_images folder with one subfolder per sweep. With --features, the
+outputs go to the output directory with the date prefix of the input
+table.
+
+Run:   python fig2_distinguishability.py
 Score an existing feature table again, without simulating:
-       python fig2_clathrin_distinguishability.py --features <...features.csv>
+       python fig2_distinguishability.py --features <...fig2_features.csv>
 
 Environment variables: VLAB4MIC_N_REALISATIONS (100 per lattice and
 condition; e.g. 5 for a quick run), VLAB4MIC_N_PERMUTATIONS (200),
 VLAB4MIC_N_WORKERS (1; sweeps and scoring in parallel processes, about
 4 GB of memory each), VLAB4MIC_SAVE_IMAGES (0; 1 saves the simulated images
-as TIFF, one folder per sweep).
+as TIFF, one folder per sweep). The full run simulates 27,000 images
+(Supp. Table S3: about 33 min with 16 processes on a 32-core workstation);
+on a laptop keep N_WORKERS low, as each worker holds its own copy of the
+models.
 """
 
 import json
@@ -130,6 +164,7 @@ CONDITIONS = ["sweep", "modality_name", "labelling_efficiency", "structural_inte
 
 
 def download(url):
+    """Download url to the temporary directory once; return the local path."""
     path = Path(tempfile.gettempdir()) / Path(url).name
     if not path.exists():
         response = requests.get(url, timeout=120)
@@ -201,6 +236,7 @@ def simulate(job):
 
 
 def make_figures(scores, prefix):
+    """Figure with panels a-f (a, b: Fig. 2c, 2d; c-f: overview) and the Fig. 2b heatmaps."""
     reference = scores[scores.sweep == "reference"].set_index("modality_name").loc[MODALITIES]
     uniform = scores[scores.sweep == "uniform_orientation"].set_index("modality_name").loc[MODALITIES]
     grid = scores[scores.sweep.isin(["grid", "reference"])]
@@ -261,25 +297,27 @@ def make_figures(scores, prefix):
     axes[5].legend(frameon=False)
     style(axes[5], f"{BLUR_MODALITY} PSF width, s.d. (nm)", "f  width of the blur")
     fig.tight_layout()
-    fig.savefig(prefix + "distinguishability.png", dpi=300, bbox_inches="tight")
+    fig.savefig(prefix + "fig2cd_distinguishability.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
     fig = plot_distinguishability_heatmaps(grid, x="labelling_efficiency",
                                            y="structural_integrity", facet="modality_name",
                                            facet_order=MODALITIES)
-    fig.savefig(prefix + "distinguishability_heatmaps.png", dpi=300, bbox_inches="tight")
+    fig.savefig(prefix + "fig2b_distinguishability_heatmaps.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
 def main():
+    """Simulate (or read --features), score every condition, save tables and figures."""
     if "--features" in sys.argv:
         features_path = sys.argv[sys.argv.index("--features") + 1]
         features = pd.read_csv(features_path)
-        prefix = features_path.replace("features.csv", "")
+        prefix = os.path.join(str(output_path),
+                              os.path.basename(features_path).replace("fig2_features.csv", ""))
     else:
         prefix = os.path.join(str(output_path),
-                              ExperimentParametrisation().date_as_string + "fig2_clathrin_")
-        images_dir = prefix + "images" if SAVE_IMAGES else None
+                              ExperimentParametrisation().date_as_string)
+        images_dir = prefix + "fig2_images" if SAVE_IMAGES else None
         paths = {name: download(url) for name, url in MODELS.items()}
         blocks = [(model, path, block) for block in SWEEPS for model, path in paths.items()]
         seeds = np.random.SeedSequence(RANDOM_SEED).generate_state(len(blocks))
@@ -298,10 +336,10 @@ def main():
                      & np.isclose(features.labelling_efficiency, LABELLING_EFFICIENCY)
                      & np.isclose(features.structural_integrity, STRUCTURAL_INTEGRITY))
         features.loc[reference, "sweep"] = "reference"
-        features.to_csv(prefix + "features.csv", index=False)
+        features.to_csv(prefix + "fig2_features.csv", index=False)
         settings = {k: v for k, v in globals().items()
                     if k.isupper() and isinstance(v, (int, float, str, list, dict))}
-        with open(prefix + "settings.json", "w") as handle:
+        with open(prefix + "fig2_settings.json", "w") as handle:
             json.dump(settings, handle, indent=1, default=str)
 
     scores = distinguishability_from_features(
@@ -309,7 +347,7 @@ def main():
         replicate_column="Replica", n_permutations=N_PERMUTATIONS,
         random_state=RANDOM_SEED, n_workers=N_WORKERS,
     )
-    scores.to_csv(prefix + "distinguishability.csv", index=False)
+    scores.to_csv(prefix + "fig2_distinguishability.csv", index=False)
     make_figures(scores, prefix)
     print(scores[["sweep", "modality_name", "labelling_efficiency", "structural_integrity",
                   "auc", "auc_low", "auc_high", "null_auc", "p_value"]].to_string())

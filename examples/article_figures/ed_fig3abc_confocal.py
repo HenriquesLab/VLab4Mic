@@ -1,3 +1,49 @@
+"""Confocal column of Extended Data Fig. 3a/b/c: NPCs placed at the local maxima of an experimental confocal image.
+
+This script makes the confocal experimental and simulated images that
+ed_fig3abc_quantifications.py assembles into Extended Data Fig. 3 (a: images,
+b: intensity histograms, c: cumulative distributions and Wasserstein W1 distance).
+
+What it does
+- Downloads the experimental confocal image of Nup96-GFP from Thevathasan et al. 2019
+  (BioImage Archive S-BIAD8, Gallery Fig 1/Confocal/GFP_Gallery-Confocal_180917_1.tif)
+  and keeps a central crop of 86 x 86 pixels (about 6 µm at 70 nm per pixel).
+- Detects local maxima in the crop (background: crop minimum, Gaussian smoothing
+  sigma 0.5 px, threshold 400, minimum distance 70 nm) and places one NPC at each.
+- NPC model: PDB 7R5K, labelled at the Nup96 C-terminus (sequence ELAVGSL) with the
+  anti-GFP nanobody template ("GFP_w_nanobody", degree of labelling 2) at a labelling
+  efficiency of 0.613, random in-plane rotation, random seed 24.
+- Simulates confocal with a lateral PSF sigma of 100 nm (other PSF values: defaults),
+  pixel size 70 nm and the point-scanning option, with a pixel dwell time of 3 µs;
+  detector noise is left at the defaults.
+- Side analyses, not part of Extended Data Fig. 3: circle fits (radius 40-70 nm) at the
+  native pixel size and after upsampling to 15 nm, and the apparent blob size (FWHM of
+  a 2D Gaussian fitted around each NPC position) with a one- vs two-component
+  Gaussian mixture fit.
+- Computes per-image intensity histograms (minimum subtracted, up to the 99.9th
+  percentile, and normalised to it) as a quick check; the histograms of the figure are
+  recomputed by ed_fig3abc_quantifications.py from the saved TIFF files.
+
+How to run
+    python ed_fig3abc_confocal.py
+Run the five method scripts (ed_fig3abc_widefield.py, ed_fig3abc_confocal.py,
+ed_fig3abc_airyscan.py, ed_fig3abc_sted.py, ed_fig3abc_smlm.py) in any order, one
+at a time, then ed_fig3abc_quantifications.py, which reads the TIFF files below.
+Needs an internet connection to download the experimental image.
+
+Runtime and memory
+The simulation of the 6 µm field is memory hungry (several GB). Do not run several of
+these scripts in parallel.
+
+Outputs, in YYYYMMDD_ed_fig3_confocal/ of the VLab4Mic output directory (~/vlab4mic_outputs,
+or VLAB4MIC_OUTPUT_DIR if set); every file name starts with YYYYMMDD_ed_fig3_confocal
+- _experimental.tif, _simulated.tif: experimental crop and simulated image (float32,
+  ImageJ TIFF with the pixel size), the inputs of ed_fig3abc_quantifications.py
+- _measurements.csv, _fwhm_bimodal_fit.csv, _circle_fit_failures.csv (if any) and
+  YYYYMMDD_ed_fig3_confocal.png: circle radii and blob sizes, with the images side by side
+- _intensity_histograms.png, _intensity_histograms.csv,
+  _intensity_histograms_summary.csv: per-image intensity histograms
+"""
 from vlab4mic import experiments
 from vlab4mic.analysis import metrics
 import pandas as pd
@@ -21,7 +67,7 @@ structure = "7R5K"
 probe_template = "GFP_w_nanobody"
 probe_target_type = "Sequence"
 probe_target_value = "ELAVGSL" # Sequence in the C-terminal of Nup96
-# Published labelling efficiency (Thevathasan et al. 2019), as in fig2_npc_panel
+# Published labelling efficiency (Thevathasan et al. 2019), as in archived/npc_panel.py
 gfp_nanobody_labelling_efficiency = 0.613  # Nup96-GFP + anti-GFP nanobody
 probe_DoL = 2
 modalities = ["Confocal", ]
@@ -45,27 +91,27 @@ _1, _2, experiment = experiments.image_vsample(
     probe_DoL=probe_DoL,
     labelling_efficiency=gfp_nanobody_labelling_efficiency,
     multimodal=modalities,
-    random_rotations=True,  # as in fig2_npc_panel
+    random_rotations=True,  # random in-plane rotation, as in archived/npc_panel.py
     clear_experiment=True,
     run_simulation=False,
     random_seed=random_seed
 )
-results_directory = os.path.join(experiment.output_directory, experiment.date_as_string + 'NPC_quantification_Confocal')
+results_directory = os.path.join(experiment.output_directory, experiment.date_as_string + 'ed_fig3_confocal')
 os.makedirs(results_directory, exist_ok=True)
-output_prefix = os.path.join(results_directory, experiment.date_as_string + 'NPC_quantification_Confocal')
+output_prefix = os.path.join(results_directory, experiment.date_as_string + 'ed_fig3_confocal')
 
 # Get a crop of the experimental image to reduce the field of view
 experimental_img = np.array(img_tif, dtype=int)
 halfpatch = 43 # same field of view as STED (6 µm)
 center = int(experimental_img.shape[0]/2)
 experimental_img_processed = experimental_img[center-halfpatch:center+halfpatch:,center-halfpatch:center+halfpatch]
-# parameters from experimental image metadata
+# background: minimum of the crop; pixel size from the experimental image metadata
 background = experimental_img_processed.min() # background level
 pixelsize = 70 # in nm
 min_distance = 1*pixelsize # in physical size, in nm
 min_distance_px = int(np.ceil(min_distance / pixelsize))
 
-# parameters for spot detection: values of fig2_npc_panel.py (maxima at the image edges excluded)
+# parameters for spot detection: values of archived/npc_panel.py (maxima at the image edges excluded)
 sigma = 0.5 # in pixels
 threshold = 400
 
@@ -75,8 +121,10 @@ expected_min_radius = 40  # in nanometers
 expected_MAX_radius = 70  # in nanometers
 
 def to_uint8(img):
-    # scale the full intensity range to 0-255; casting 16-bit data to uint8
-    # directly wraps values modulo 256
+    """Image scaled from its minimum to its maximum onto 0-255, as uint8, for the circle fit.
+
+    Casting 16-bit data to uint8 directly would wrap values modulo 256.
+    """
     img = np.asarray(img, dtype=float)
     img = img - img.min()
     return np.uint8(img / img.max() * 255) if img.max() > 0 else np.uint8(img)
@@ -104,6 +152,7 @@ def fit_circles(img, pixelsize, image_label, method):
         return None
 
 def upsample(img):
+    """img resampled (cubic spline) from pixelsize to upsampled_pixelsize."""
     return ndimage.zoom(np.asarray(img, dtype=float), pixelsize / upsampled_pixelsize, order=3)
 
 #### Circle fit at the native pixel size, and on images upsampled to the STED pixel size
@@ -167,6 +216,7 @@ if circle_fit_failures:
 blob_half_window_nm = 250
 
 def gaussian_2d(xy, amplitude, x0, y0, s, offset):
+    """Isotropic 2D Gaussian with offset at the (x, y) grid xy, flattened for curve_fit."""
     x, y = xy
     return (amplitude * np.exp(-((x - x0)**2 + (y - y0)**2) / (2 * s**2)) + offset).ravel()
 

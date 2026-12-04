@@ -1,3 +1,55 @@
+"""Extended Data Fig. 4f-h: corner detection on simulated SMLM nuclear pores.
+
+Panels produced:
+- Extended Data Fig. 4f: <date>ed_fig4f_corners_example_6.png, the
+  three steps of the corner detection (plot_ring_corners) on one pore at
+  labelling efficiency 0.3, both rings, with 6 corners detected (the first
+  such pore). Examples with 4 and 8 corners, and for one ring
+  (_one_side), are saved too (<date>ed_fig4_corners_example_*.png).
+- Extended Data Fig. 4g: <date>ed_fig4g_corners_detected.png,
+  box plots of the corners detected per pore against labelling efficiency,
+  using both rings or one ring (seaborn defaults: median and interquartile
+  range, whiskers 1.5 x IQR, outliers as points).
+- Extended Data Fig. 4h: <date>ed_fig4h_npcs_across_le.png, SMLM images of
+  five pores at every labelling efficiency (the article shows one per
+  labelling efficiency).
+
+What is simulated: one nuclear pore (PDB 7R5K) per 500 x 500 x 1 nm field,
+seen from above with a random in-plane rotation, labelled at the Nup96
+C-terminus (ELAVGSL) with the GFP_w_nanobody template at 0 nm from the
+epitope and the template's default degree of labelling (probe_DoL None, so
+every conjugation site of the template carries a fluorophore). Labelling
+efficiencies 0.1 to 1 in steps of 0.1, n_replicates_le (100) pores each.
+SMLM: fixed localisation precision PRECISION_NM (10 nm lateral and axial),
+nlocalisations (10) localisations per fluorophore on average, rendering
+kernel RENDERING_KERNEL (3 nm), depth of field 1000 nm.
+
+Corner detection (ring_corners_from_replicates and count_ring_corners): a
+circle of fixed radius 52 nm is fitted to the localisations of each pore,
+localisations outside the radial window 30-70 nm are excluded, the ring is
+rotated to its 8-fold symmetry, and localisations are counted in eight 45
+degree segments; a segment with at least min_locs_per_segment (4)
+localisations is a corner. "One ring" keeps only the localisations above
+the mean z. The radius is also fitted (geometric circle fit) when a pore
+has at least 10 localisations; fits of 80 nm or more are discarded.
+
+Outputs, in <vlab4mic_outputs>/ed_fig4fgh/, each file name starting with
+the date: ed_fig4_corners_particles.csv (one row per pore and ring
+condition), ed_fig4_corners_summary.csv (mean and s.d. of corners and
+radius per labelling efficiency), the three figures above,
+ed_fig4_radius_fit_le.png (fitted radius against labelling efficiency) and
+histograms of the corners per pore at labelling efficiencies 0.3 and 0.4
+(ed_fig4_corners_detected_<LE>LE[_one_side].png).
+
+Run:   python ed_fig4fgh_corner_detection.py
+(no command-line options or environment variables).
+
+Runtime and memory: 10 labelling efficiencies x 100 pores (1,000
+simulations), run in one process; every replicate (localisations and
+images) is kept in memory until the end, so memory grows with
+n_replicates_le. Run one figure script at a time on a laptop.
+"""
+
 import numpy as np
 import matplotlib.pyplot as plt
 from vlab4mic import experiments
@@ -14,6 +66,8 @@ import seaborn as sns
 
 RANDOM_SEED = 7
 PRECISION_NM = 10
+# MIN_SEPARATION_NM, DBSCAN_MIN_SAMPLES, PEAK_THRESHOLD_REL, N_SEGMENTS and
+# EXAMPLE_REPLICATE are not used below (n_corners and min_locs_per_segment are)
 MIN_SEPARATION_NM = 2 * PRECISION_NM  # peak separation and DBSCAN radius
 DBSCAN_MIN_SAMPLES = 3
 PEAK_THRESHOLD_REL = 0.2  # default of count_resolved_sites
@@ -68,9 +122,8 @@ for labeff in labelling_efficiencies:
     replicates_per_le[labeff] = copy.copy(replicates_le)
     parameters_le[labeff] = my_experiment_le.get_parameters()
 
-# all outputs of this script go in one folder named after it
-output_dir = os.path.join(my_experiment_le.output_directory,
-                          os.path.splitext(os.path.basename(__file__))[0])
+# all outputs of this script go in one folder
+output_dir = os.path.join(my_experiment_le.output_directory, "ed_fig4fgh")
 os.makedirs(output_dir, exist_ok=True)
 
 
@@ -78,7 +131,7 @@ os.makedirs(output_dir, exist_ok=True)
 # split_z: False counts corners on both rings of the pore together,
 # True keeps only the ring above the mean z (one side of the pore)
 SPLIT_Z_CONDITIONS = {"Both rings": False, "One ring": True}
-# not used in fig2_npc_label_distinguishability (probe or modality colours)
+# colours not used for probes or imaging methods in edfig4bcde_radius.py
 SIDES_COLOURS = {"Both rings": "#94b76c", "One ring": "#b0549f"}  # sage green, magenta
 min_locs_per_segment = 4
 n_corners = 8
@@ -120,31 +173,31 @@ summary = merged.groupby(["sides", "labelling_efficiency"], sort=False).agg(
     n_radius_fit=("radius_fit", "count"), n_total=("n_corners", "size"),
 )
 prefix = os.path.join(output_dir,
-                      my_experiment_le.date_as_string + 'vlab4mic_npc_corners_')
+                      my_experiment_le.date_as_string + 'ed_fig4_corners_')
 merged.to_csv(prefix + "particles.csv", index=False)
 summary.to_csv(prefix + "summary.csv")
 print(summary)
 
 
-######## plot 1, both split_z conditions in one boxplot
+######## plot 1: Extended Data Fig. 4g, both split_z conditions in one boxplot
 fig, ax = plt.subplots(figsize=(7, 3.5))
 sns.boxplot(data=merged, x="labelling_efficiency", y="n_corners", hue="sides", palette=SIDES_COLOURS, ax=ax)
 plt.xlabel("Labelling efficiency")
 plt.ylabel("Number of Corners detected")
 plt.title("Corners detected on NPC simuations" + "\n" + "Min locs per sector = " + str(min_locs_per_segment))
 ax.legend(title=None)
-filename = my_experiment_le.date_as_string + 'vlab4mic_corners_detected_on_NPC_simuations.png'
+filename = my_experiment_le.date_as_string + 'ed_fig4g_corners_detected.png'
 filename2 = os.path.join(output_dir, filename)
 fig.savefig(filename2, dpi=300, bbox_inches='tight')
 plt.close()
 
-# plot 6, both split_z conditions in one boxplot
+# plot 6: fitted radius against labelling efficiency, both split_z conditions in one boxplot
 fig, ax = plt.subplots(figsize=(7, 3.5))
 sns.boxplot(data=merged, x="labelling_efficiency", y="radius_fit", hue="sides", palette=SIDES_COLOURS, ax=ax)
 plt.xlabel("Labelling efficiency")
 plt.ylabel("Radius fit")
 ax.legend(title=None)
-filename = my_experiment_le.date_as_string + 'vlab4mic_npc_radius_fit_LE.png'
+filename = my_experiment_le.date_as_string + 'ed_fig4_radius_fit_le.png'
 filename2 = os.path.join(output_dir, filename)
 fig.savefig(filename2, dpi=300, bbox_inches='tight')
 plt.close()
@@ -153,7 +206,7 @@ for sides, split_z in SPLIT_Z_CONDITIONS.items():
     # one output per split_z condition, one side marked in the file name
     suffix = '_one_side' if split_z else ''
 
-    #### plots 2 and 3, mean and std shown for LE 0.3
+    #### plots 2 and 3: histograms of corners per pore at LE 0.3 and 0.4 (mean and std for 0.3)
     for lab_eff_reference in [0.3, 0.4]:
         counts = counting_measures[sides][lab_eff_reference]["dataframe"].n_corners
         hist = np.bincount(counts, minlength=n_corners + 1)
@@ -168,14 +221,14 @@ for sides, split_z in SPLIT_Z_CONDITIONS.items():
             ax.set_ylim(top=hist.max() * 1.35)  # room for the mean and std in the legend
         ax.legend()
         ax.set_title("Corners detected on NPC simuations. LE = " + str(lab_eff_reference) + "\n" + sides + "\n" + "Min locs per sector = " + str(min_locs_per_segment))
-        filename = my_experiment_le.date_as_string + 'vlab4mic_corners_detected_on_NPC_simuations_' + str(lab_eff_reference) + 'LE' + suffix + '.png'
+        filename = my_experiment_le.date_as_string + 'ed_fig4_corners_detected_' + str(lab_eff_reference) + 'LE' + suffix + '.png'
         filename2 = os.path.join(output_dir, filename)
         fig.savefig(filename2, dpi=300, bbox_inches='tight')
         plt.close()
 
 
 
-### plot 4
+### plot 4: Extended Data Fig. 4h, five pores (rows) at every labelling efficiency
 # the images do not depend on split_z
 images_per_le = counting_measures["Both rings"]
 n_le = len(labelling_efficiencies)
@@ -187,7 +240,7 @@ for row in range(nrows):
         ax[row,i].set_title(f"LE = {lef}")
         ax[row,i].set_xticks([])
         ax[row,i].set_yticks([])
-filename = my_experiment_le.date_as_string + 'vlab4mic_NPCs_across_LE.png'
+filename = my_experiment_le.date_as_string + 'ed_fig4h_npcs_across_le.png'
 filename2 = os.path.join(output_dir, filename)
 if probe_DoL is None:
     maintitle = "probe_DoL: max" + ". DoF: " + str(depth_of_field_nm)
@@ -199,8 +252,7 @@ fig.savefig(filename2, dpi=300, bbox_inches='tight')
 plt.close()
 
 
-## plot 5
-# e.g. pores where only 3 or fewer corners were detected
+## plot 5: Extended Data Fig. 4f, one example pore at LE 0.3 with 4, 6 and 8 corners
 #threshold_for_plot = 4
 threshold_for_plot = [4, 6, 8]
 lab_eff_reference = 0.3
@@ -221,7 +273,9 @@ for _, row in examples:
         example_lim = max(example_lim, 1.05 * dist)
 for name, row in examples:
     fig = plot_ring_corners(row, lim=example_lim, point_colour="k")
-    filename = my_experiment_le.date_as_string + 'vlab4mic_npc_corners_example_' + name + '.png'
+    # the panel (Extended Data Fig. 4f) is the example with 6 corners on both rings
+    figure_id = 'ed_fig4f' if name == '6' else 'ed_fig4'
+    filename = my_experiment_le.date_as_string + figure_id + '_corners_example_' + name + '.png'
     filename2 = os.path.join(output_dir, filename)
     fig.savefig(filename2, dpi=300, bbox_inches='tight')
     plt.close()

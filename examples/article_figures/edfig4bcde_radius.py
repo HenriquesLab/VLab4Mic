@@ -1,107 +1,98 @@
-"""Fig. 2: how much does the linkage error of each probe enlarge the nuclear pore, and in which imaging method can it be seen?
+"""Extended Data Fig. 4b-e: ring radius of the nuclear pore for four probes.
 
-Nup96 (7R5K, C-terminal motif ELAVGSL) is labelled with four probes of
-increasing linkage error: a direct label (a Linker at 0 nm from the
-epitope: no linkage error, the reference), a SNAP-tag, an anti-GFP
-nanobody (GFP + nanobody) and an anti-GFP antibody (GFP fused to Nup96 as
-primary, at labelling efficiency 1, and an Antibody bound to it), as in
-figS2_npc_three_labels.py. The reference dataset (Thevathasan et al. 2019)
-gives ring radii of 53.7 +/- 2.1, 55.0 +/- 1.9 and 64.3 +/- 2.6 nm for the
-last three; the Nup96 C-terminus of the model is at EPITOPE_RADIUS_NM.
+Panels produced (as panels of ed_fig4bcde_npc_label_figure.png, whose own
+panel letters differ from the article):
+- Extended Data Fig. 4b: figure panel b, the fluorophores of one simulated
+  pore per probe, with a dashed circle at EPITOPE_RADIUS_NM (53.5 nm).
+- Extended Data Fig. 4c: figure panel c, one SMLM image per probe with the
+  fitted ring (dotted). Scale bar 100 nm.
+- Extended Data Fig. 4d: figure panel e, simulated SMLM radius (mean +/-
+  s.d.) against the published radius; the direct label is an open circle.
+- Extended Data Fig. 4e: figure panel f, the SMLM radius increase from the
+  direct label across labelling efficiency (sweep), with the true increase
+  of the model fluorophores (dotted) and the published increase (dashed).
+- Figure panel a (the structure from above with the Nup96 C-terminal
+  epitopes) can be used for the top of Extended Data Fig. 4a.
+The other figure panels (d, radius histograms; g, closer look at f; h-j,
+STED; k-m, Widefield, Confocal and AiryScan; n, every imaging method) are
+not in the article.
 
-For each probe, N independent realisations (one pore each, seen from
-above, rotated in plane and placed at random within POSITION_JITTER_NM of
-the centre of a 1000 x 1000 nm field) are
-imaged by the five imaging methods of the dataset: Widefield, Confocal,
-AiryScan, STED and SMLM. Every realisation is imaged by all of them, so
-within a probe the methods see the same pores. The modality parameters
-are fixed here (nothing is downloaded): resolution and noise of
-fig2_npc_panel.py for Widefield, Confocal and AiryScan (with the default
-Widefield resolution), STED as in figS2_npc_three_labels.py and SMLM with
-its defaults. The exposure of each probe is set so that a pore gives
-SIGNAL_PHOTONS in each camera modality, so all probes are equally bright
-despite their different numbers of fluorophores.
+What is simulated: Nup96 (PDB 7R5K, C-terminal motif ELAVGSL) labelled with
+four probes of increasing linkage error: a direct label (Linker template at
+0 nm from the epitope, no linkage error, the reference), a SNAP-tag, an
+anti-GFP nanobody (GFP_w_nanobody, degree of labelling 2) and an anti-GFP
+antibody (GFP fused to Nup96 as primary at labelling efficiency 1, with an
+Antibody template bound to it). Labelling efficiencies are
+LABELLING_EFFICIENCIES: 0.58 (direct, set equal to the SNAP-tag), 0.58,
+0.613 and 0.653. Published radii (Thevathasan et al. 2019): 53.7 +/- 2.1,
+55.0 +/- 1.9 and 64.3 +/- 2.6 nm; the Nup96 C-terminus of the model is at
+EPITOPE_RADIUS_NM.
 
-Every image is measured from its pixels (as in
-fig2_npc_integrity_distinguishability.py). The pore is first located: the
-brightest pixel of the image smoothed by a Gaussian of LOCATE_SIGMA_NM
-(pore_x_nm, pore_y_nm, from the image centre). Then:
-- radius_nm, width_nm (every imaging method): the pixels within REGION_NM
-  of the pore above an Otsu threshold are taken as points of the ring;
-  radius of a geometric circle fit to them and s.d. of their distances to
-  its centre. The fit is repeated within REGION_NM of the centre of the
-  first circle, so the region is centred on the ring (pore_x_nm,
-  pore_y_nm: then its centre); a circle wider than the region is not a
-  ring (NaN). In Widefield, Confocal and AiryScan the ring is not resolved
-  and this is the apparent radius of the blob.
-- blob_fwhm_nm (Widefield, Confocal and AiryScan only, where the ring is
-  not resolved): FWHM of the blob,
-  the mean of the FWHMs of the projections onto x and y of a window of
-  BLOB_HALF_WINDOW_NM around the pore, with the background taken
-  BACKGROUND_NM at each end of the projection.
+For each probe, N_REALISATIONS pores (one per field, seen from above,
+rotated in plane and placed at random within POSITION_JITTER_NM of the
+centre of a 1000 x 1000 x 100 nm field) are imaged by Widefield, Confocal,
+AiryScan, STED and SMLM, so within a probe every method sees the same
+pores. Modality parameters are set in MODALITY_PARAMS and NOISE (nothing is
+downloaded); SMLM uses the defaults of SMLM.yaml (fixed 5 nm lateral and
+axial precision, 5 localisations per fluorophore on average, depth 100 nm;
+none changed here). For the camera methods, the exposure of each
+probe is scaled so that a pore gives SIGNAL_PHOTONS, so all probes are
+equally bright.
 
-Labelling-efficiency sweep (SMLM only): for each probe and each of
-SWEEP_LABELLING_EFFICIENCIES, N_SWEEP_REALISATIONS pores are simulated and
-measured in the same way. At each labelling efficiency, the increase of
-the mean radius from the direct label is the estimated linkage error,
-compared with the true one of the model (the increase of the fluorophore
-ring radius from the direct label) and the published one, with the AUC of
-the probe against the direct label from the radius alone.
+Every image is measured from its pixels. The pore is located as the
+brightest pixel of the image smoothed by a Gaussian of LOCATE_SIGMA_NM.
+Then:
+- radius_nm, width_nm: the pixels within REGION_NM of the pore above an
+  Otsu threshold are taken as points of the ring; radius of a geometric
+  circle fit to them and s.d. of their distances to its centre. The fit is
+  repeated within REGION_NM of the centre of the first circle. A circle
+  wider than the region is not a ring (NaN). In SMLM this is a fit to the
+  bright pixels of the rendered image, not to the localisations.
+- blob_fwhm_nm (Widefield, Confocal and AiryScan only): mean FWHM of the
+  projections onto x and y of a window of BLOB_HALF_WINDOW_NM around the
+  pore, with the background taken BACKGROUND_NM at each end.
 
-Within each imaging method, the increase of the mean radius (and blob
-FWHM) from the direct label is the enlargement due to the linkage error
-of each probe, with a 95% interval; the published increase is the
-published radius minus EPITOPE_RADIUS_NM. Every pair of probes is scored
-per imaging method with distinguishability_from_features: out-of-fold ROC
-AUC with a 95% bootstrap interval, a null control (two random halves of
-the first probe, expected 0.5) and a permutation p-value, for each feature
-set (radius alone and radius and width in every imaging method, blob FWHM
-alone in Widefield, Confocal and AiryScan).
+Labelling-efficiency sweep (SMLM only, panel e of the article): for each
+probe and each of SWEEP_LABELLING_EFFICIENCIES (0.1, 0.2, 0.4, 0.6, 0.8,
+1.0), N_SWEEP_REALISATIONS pores are simulated and measured in the same
+way. The increase of the mean radius from the direct label at the same
+labelling efficiency (95% interval, normal approximation) is the estimated
+linkage error; it is compared with the true increase of the model
+fluorophore ring and with the published increase (published radius minus
+EPITOPE_RADIUS_NM: 0.2, 1.5 and 10.8 nm). SWEEP_HIGHLIGHT (0.6) is shaded.
 
-Outputs, in the folder <date>fig2_npc_labels of the VLab4Mic output
-directory: npc_label_figure.png, the main figure, in five sections:
-1, the model: (a) the structure seen from above with the Nup96 C-termini
-(epitopes), (b) the fluorophores of one pore per probe, with the
-fluorophore ring radius of the model (emitter_radius_nm: a description of
-the model, never used as a measurement); 2, SMLM, as in
-figS2_npc_three_labels.py: (c) one image per probe with its fitted circle,
-(d) histograms of the fitted radii, (e) simulated against published radius;
-3, SMLM: detecting the linkage error, with the probe as a proxy for it:
-(f) the radius increase from the direct label (the estimated linkage
-error) across labelling efficiency, against the true and published ones,
-(g) a closer look at f at the published labelling efficiencies
-(LABELLING_EFFICIENCIES; SWEEP_HIGHLIGHT in f), against the published
-increase; 4, STED, the other method that resolves the ring: (h) one image
-per probe with its fitted circle, (i) histograms of the fitted radii, (j)
-the radius increase from the direct label against the published one, as
-g; 5, Widefield, Confocal and AiryScan, where the ring is a blob: (k) the
-whole image per method and probe with its fitted circle, (l) the AUC of each
-probe against the direct label from the blob FWHM, (m) the increase of the
-blob FWHM; 6, every imaging method: (n) the fitted radius of each probe
-(not the direct label) across the imaging methods, against the published
-radii. Also
-features.csv (one row per image), increase_from_direct.csv,
-distinguishability.csv (one row per pair of probes, feature set and
-imaging method), npc_label_figure_values.csv (the values of the other
-panels, one row per measure, imaging method and probe),
-sweep_features.csv (one row per image of the sweep), sweep_summary.csv
-(the values of f, one row per labelling efficiency and probe),
-settings.json and examples.npz (the structure, fluorophores and example
-images with their fitted circles, so --features plots them again).
+Every pair of probes is also scored per imaging method with
+distinguishability_from_features (out-of-fold ROC AUC, 95% bootstrap
+interval, null control, permutation p-value) for each feature set.
 
-Run:   python fig2_npc_label_distinguishability.py
+Outputs, in <vlab4mic_outputs>/<date>ed_fig4bcde/:
+ed_fig4bcde_npc_label_figure.png (the figure described above),
+ed_fig4_features.csv (one row per image), ed_fig4_increase_from_direct.csv,
+ed_fig4_distinguishability.csv, ed_fig4_npc_label_figure_values.csv,
+ed_fig4_sweep_features.csv, ed_fig4_sweep_summary.csv (the values of
+Extended Data Fig. 4e), ed_fig4_settings.json and ed_fig4_examples.npz (the
+structure, fluorophores and example images, so --features plots them
+again). With VLAB4MIC_SAVE_IMAGES=1, also images/<probe>_<method>.tif.
+
+Run:   python edfig4bcde_radius.py
 Score an existing feature table again, without simulating:
-       python fig2_npc_label_distinguishability.py --features <folder>/features.csv
-(the outputs are written next to the feature table; the sweep is scored
-again from sweep_features.csv in the same folder, if there is one)
+       python edfig4bcde_radius.py --features <folder>/ed_fig4_features.csv
+(the sweep is scored again from ed_fig4_sweep_features.csv in the same
+folder, if there is one)
 
 Environment variables: VLAB4MIC_N_REALISATIONS (100 per probe; e.g. 5 for
 a quick run), VLAB4MIC_N_SWEEP_REALISATIONS (as VLAB4MIC_N_REALISATIONS,
-per probe and labelling efficiency of the sweep),
-VLAB4MIC_N_PERMUTATIONS (200), VLAB4MIC_N_WORKERS (1;
-probes and scoring in parallel processes), VLAB4MIC_SAVE_IMAGES (0; 1
-saves the images of every probe and imaging method as a TIFF stack, one
-realisation per frame, in <folder>/images).
+per probe and labelling efficiency of the sweep), VLAB4MIC_N_PERMUTATIONS
+(200), VLAB4MIC_N_WORKERS (1; probes and scoring in parallel processes),
+VLAB4MIC_SAVE_IMAGES (0; 1 saves every image as TIFF stacks in
+<folder>/images).
+
+Runtime and memory: the full run simulates 4 probes x 100 pores imaged by
+five methods, plus 4 probes x 6 labelling efficiencies x 100 SMLM pores,
+then 200 permutations per score. It takes a long time on a laptop. Each
+worker process holds its own simulation, so memory grows with
+VLAB4MIC_N_WORKERS; keep it at 1 or 2 on a laptop. Use
+VLAB4MIC_N_REALISATIONS=5 for a quick test.
 """
 
 import itertools
@@ -130,7 +121,7 @@ N_PERMUTATIONS = int(os.environ.get("VLAB4MIC_N_PERMUTATIONS", 200))
 N_WORKERS = int(os.environ.get("VLAB4MIC_N_WORKERS", 1))
 SAVE_IMAGES = os.environ.get("VLAB4MIC_SAVE_IMAGES", "0") not in ("0", "", "false", "False")
 RANDOM_SEED = 44
-OUTPUT_NAME = "fig2_npc_labels"  # base name of the output folder (after the date)
+OUTPUT_NAME = "ed_fig4bcde"  # base name of the output folder (after the date)
 
 STRUCTURE = "7R5K"
 # labelling efficiency of each probe (published; the direct label as the SNAP-tag)
@@ -177,7 +168,8 @@ MODALITIES = ["Widefield", "Confocal", "AiryScan", "STED", "SMLM"]  # increasing
 DIFFRACTION_LIMITED = ["Widefield", "Confocal", "AiryScan"]  # the ring is not resolved: blob
 RING_MODALITIES = ["STED", "SMLM"]  # the ring is resolved: close-ups and radius panels
 CAMERA_MODALITIES = ["Widefield", "Confocal", "AiryScan", "STED"]  # exposure set per probe
-# resolution: fig2_npc_panel.py (Widefield: default) and figS2_npc_three_labels.py (STED)
+# resolution of the earlier NPC panel and three-label scripts (now archived or removed):
+# Widefield default, Confocal 100 nm, AiryScan 60 nm, STED 15/20 nm
 MODALITY_PARAMS = {
     "Confocal": dict(lateral_resolution_nm=100),
     "AiryScan": dict(lateral_resolution_nm=60),
@@ -192,9 +184,9 @@ NOISE = {
 }
 NOISE_KEYS = dict(binomial="p", baselevel="bl", gaussian="sigma")
 # exposure of each probe: a pore gives SIGNAL_PHOTONS (noiseless image), estimated from
-# CALIBRATION_REALISATIONS realisations at EXP_TIME. EXP_TIME is the exposure of
-# fig2_npc_panel.py (STED: figS2_npc_three_labels.py), at which a nanobody pore gives about
-# SIGNAL_PHOTONS (STED: STED_SIGNAL_PHOTONS of figS2_npc_three_labels.py)
+# CALIBRATION_REALISATIONS realisations at EXP_TIME. EXP_TIME is the exposure of the
+# earlier NPC panel script (STED: of the earlier three-label script), at which a nanobody
+# pore gives about SIGNAL_PHOTONS
 EXP_TIME = {"Widefield": 0.01, "Confocal": 0.001, "AiryScan": 0.01, "STED": 0.0002}
 SIGNAL_PHOTONS = {"Widefield": 17000, "Confocal": 1900, "AiryScan": 20000, "STED": 2000}
 CALIBRATION_REALISATIONS = 10
@@ -230,6 +222,7 @@ PROBE_COLOURS = dict(zip(LABELS, ["#3b3b3b", "#0072b2", "#e69f00", "#d55e00"]))
 
 
 def pixelsize_nm(experiment, modality):
+    """Pixel size (nm) of the images of an imaging method."""
     detector = experiment.imaging_modalities[modality]["detector"]
     return detector["pixelsize"] * detector["scale"] / 1e-9
 
@@ -340,6 +333,7 @@ def whole_image(image, pixelsize):
 
 
 def example_key(label, modality, what):
+    """Key of an example (image, extent, circle or emitters) in ed_fig4_examples.npz."""
     return f"{label}_{modality}_{what}".replace(" ", "_")
 
 
@@ -656,6 +650,7 @@ def model_axis(ax):
 
 
 def panel_letter(ax, letter, x=-0.12):
+    """Bold panel letter at the top left of ax."""
     ax.set_title(letter, loc="left", fontweight="bold", x=x)
 
 
@@ -936,7 +931,7 @@ def plot_figure(examples, features, values, sweep, prefix):
     section_title(fig, bands[4], "5  Widefield, Confocal and AiryScan: the ring is not "
                                  "resolved, the blob is measured")
     section_title(fig, bands[5], "6  All imaging methods: fitted ring radius")
-    fig.savefig(prefix + "npc_label_figure.png", dpi=300, bbox_inches="tight")
+    fig.savefig(prefix + "ed_fig4bcde_npc_label_figure.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -949,16 +944,17 @@ def run_jobs(function, jobs, desc):
 
 
 def main():
+    """Simulate and measure (or read --features), score, and save the tables and figure."""
     sweep_features = None
     if "--features" in sys.argv:
         features_path = sys.argv[sys.argv.index("--features") + 1]
         features = pd.read_csv(features_path)
-        prefix = features_path.replace("features.csv", "")
+        prefix = features_path.replace("ed_fig4_features.csv", "")
         examples = {}
-        if os.path.exists(prefix + "examples.npz"):
-            examples = dict(np.load(prefix + "examples.npz"))
-        if os.path.exists(prefix + "sweep_features.csv"):
-            sweep_features = pd.read_csv(prefix + "sweep_features.csv")
+        if os.path.exists(prefix + "ed_fig4_examples.npz"):
+            examples = dict(np.load(prefix + "ed_fig4_examples.npz"))
+        if os.path.exists(prefix + "ed_fig4_sweep_features.csv"):
+            sweep_features = pd.read_csv(prefix + "ed_fig4_sweep_features.csv")
     else:
         output_dir = os.path.join(str(output_path),
                                   ExperimentParametrisation().date_as_string + OUTPUT_NAME)
@@ -971,7 +967,7 @@ def main():
               f"{len(MODALITIES)} methods, {N_WORKERS} worker(s)")
         outputs = run_jobs(simulate, jobs, "probes")
         features = pd.concat([table for table, __ in outputs], ignore_index=True)
-        features.to_csv(prefix + "features.csv", index=False)
+        features.to_csv(prefix + "ed_fig4_features.csv", index=False)
         # the sweep: its own seeds, independent of the pores above
         seeds = np.random.SeedSequence([RANDOM_SEED, 1]).generate_state(len(LABELS))
         print(f"sweep: {len(LABELS)} probes x {len(SWEEP_LABELLING_EFFICIENCIES)} labelling "
@@ -979,12 +975,12 @@ def main():
         sweep_features = pd.concat(
             run_jobs(simulate_sweep, [(label, int(seed)) for label, seed in zip(LABELS, seeds)],
                      "sweep"), ignore_index=True)
-        sweep_features.to_csv(prefix + "sweep_features.csv", index=False)
+        sweep_features.to_csv(prefix + "ed_fig4_sweep_features.csv", index=False)
         examples = {key: value for __, found in outputs for key, value in found.items()}
-        np.savez_compressed(prefix + "examples.npz", **examples)
+        np.savez_compressed(prefix + "ed_fig4_examples.npz", **examples)
         settings = {k: v for k, v in globals().items()
                     if k.isupper() and isinstance(v, (int, float, str, list, dict))}
-        with open(prefix + "settings.json", "w") as handle:
+        with open(prefix + "ed_fig4_settings.json", "w") as handle:
             json.dump(settings, handle, indent=1, default=str)
 
     increase = pd.concat([
@@ -992,15 +988,15 @@ def main():
         increase_from_direct(features[features.modality_name.isin(DIFFRACTION_LIMITED)],
                              "blob_fwhm_nm"),
     ], ignore_index=True)
-    increase.to_csv(prefix + "increase_from_direct.csv", index=False)
+    increase.to_csv(prefix + "ed_fig4_increase_from_direct.csv", index=False)
     scores = score(features)
-    scores.to_csv(prefix + "distinguishability.csv", index=False)
+    scores.to_csv(prefix + "ed_fig4_distinguishability.csv", index=False)
     values = figure_values(increase, scores, features)
-    values.to_csv(prefix + "npc_label_figure_values.csv", index=False)
+    values.to_csv(prefix + "ed_fig4_npc_label_figure_values.csv", index=False)
     sweep = None
     if sweep_features is not None:
         sweep = sweep_summary(sweep_features)
-        sweep.to_csv(prefix + "sweep_summary.csv", index=False)
+        sweep.to_csv(prefix + "ed_fig4_sweep_summary.csv", index=False)
     if examples:
         plot_figure(examples, features, values, sweep, prefix)
     print(values[["metric", "modality_name", "label", "n", "mean", "sd", "increase",

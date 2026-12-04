@@ -1,3 +1,28 @@
+"""Supp. Fig. S5a-c: structural integrity.
+
+Three structures are labelled with the Linker template at 0 Å from the
+epitope, so each target site carries one fluorophore:
+
+a) HIV-1 capsid (3J3Y), sequence SPRTLNA; clusters of 20 Å (small) and
+   100 Å (large).
+b) Nuclear pore complex (7R5K), sequence ELAVGSL; clusters of 300 Å and
+   600 Å.
+c) Clathrin coat (1XI5), sequence EQATETQ; clusters of 100 Å and 200 Å.
+
+Each structure is placed once in a 400 x 400 x 10 nm virtual sample
+(random seed 24) and imaged by SMLM at its default parameters, at a
+structural integrity of 1.0, 0.5 and 0.3.
+
+Outputs, in the VLab4Mic output directory (rows: structures; columns:
+structural integrity):
+<date>si_fig5abc_structural_integrity_fluorophores.png (emitters, top view) and
+<date>si_fig5abc_structural_integrity_images.png (SMLM images).
+
+Run:     python si_fig5abc_structural_integrity.py
+Cost:    moderate; three structures are kept in memory and nine images
+         simulated.
+"""
+
 from vlab4mic import experiments
 import matplotlib.pyplot as plt
 random_seed = 24
@@ -82,8 +107,8 @@ for structure_name, structure_experiment in experiment_examples.items():
         fig_number+=1
 plt.tight_layout()
     
-filename_1 = experiment_examples["HIV"].date_as_string + 'figS_structural_integrity_fluorophores.png'
-filename_2 = experiment_examples["HIV"].date_as_string + 'figS_structural_integrity_images.png'
+filename_1 = experiment_examples["HIV"].date_as_string + 'si_fig5abc_structural_integrity_fluorophores.png'
+filename_2 = experiment_examples["HIV"].date_as_string + 'si_fig5abc_structural_integrity_images.png'
 filename1 = os.path.join(experiment_examples["HIV"].output_directory, filename_1)
 filename2 = os.path.join(experiment_examples["HIV"].output_directory, filename_2)
 

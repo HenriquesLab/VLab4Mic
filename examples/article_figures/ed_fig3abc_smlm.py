@@ -1,3 +1,52 @@
+"""SMLM column of Extended Data Fig. 3a/b/c: NPCs placed at the local maxima of an image rendered from experimental SMLM localisations.
+
+This script makes the SMLM experimental and simulated images that
+ed_fig3abc_quantifications.py assembles into Extended Data Fig. 3 (a: images,
+b: intensity histograms, c: cumulative distributions and Wasserstein W1 distance).
+
+What it does
+- Reads the 2D SMLM localisations of Nup96-SNAP from Thevathasan et al. 2019
+  (BioImage Archive S-BIAD8, Gallery Fig 1/dSTORM2D/SNAP_Gallery-STORM-2D_181214_1_sml.csv),
+  keeping the first localisation of each group (numberInGroup == 1).
+- Renders the "experimental" image with VLab4Mic: the localisations of a 4 µm field
+  (centred at 70% of the x and y range of the data) are imaged as point emitters with
+  a Gaussian of the largest experimental precision (locprecnm), 10 nm pixels.
+- Detects local maxima in this image (background 0, Gaussian smoothing sigma 5 px,
+  threshold 0.01, minimum distance 100 nm) and places one NPC at each.
+- NPC model: PDB 7R5K, labelled at the Nup96 C-terminus (sequence ELAVGSL) with the
+  SNAP-tag template at a labelling efficiency of 0.58, random in-plane rotation,
+  random seed 24.
+- Simulates SMLM localisations with a lateral and axial precision equal to the mean
+  experimental precision, rendered with the same kernel as the experimental image
+  (the largest experimental precision), 10 nm pixels, exposure time 0.2 ms.
+- Fits circles (Hough transform, radius 40-70 nm) to both images and plots the radii;
+  this is a side analysis, not part of Extended Data Fig. 3.
+- Computes per-image intensity histograms (minimum subtracted, up to the 99.9th
+  percentile, and normalised to it) as a quick check; the histograms of the figure are
+  recomputed by ed_fig3abc_quantifications.py from the saved TIFF files.
+
+How to run
+    python ed_fig3abc_smlm.py
+Run the five method scripts (ed_fig3abc_widefield.py, ed_fig3abc_confocal.py,
+ed_fig3abc_airyscan.py, ed_fig3abc_sted.py, ed_fig3abc_smlm.py) in any order, one
+at a time, then ed_fig3abc_quantifications.py, which reads the TIFF files below.
+Needs an internet connection to read the localisation file.
+
+Runtime and memory
+Two simulations (the rendering of the experimental localisations and the NPC
+simulation) of a 4 µm field; memory hungry (several GB). Do not run several of these
+scripts in parallel.
+
+Outputs, in YYYYMMDD_ed_fig3_smlm/ of the VLab4Mic output directory (~/vlab4mic_outputs,
+or VLAB4MIC_OUTPUT_DIR if set); every file name starts with YYYYMMDD_ed_fig3_smlm
+- _experimental.tif, _simulated.tif: rendered experimental image and simulated image
+  (float32, ImageJ TIFF with the pixel size), the inputs of
+  ed_fig3abc_quantifications.py
+- _measurements.csv and YYYYMMDD_ed_fig3_smlm.png: circle-fit radii and the images
+  side by side
+- _intensity_histograms.png, _intensity_histograms.csv,
+  _intensity_histograms_summary.csv: per-image intensity histograms
+"""
 from vlab4mic import experiments
 from vlab4mic.experiments import generate_virtual_sample
 from vlab4mic.analysis import metrics
@@ -24,6 +73,20 @@ xrange = smlm_experimental_locs.xnm.max() - smlm_experimental_locs.xnm.min()
 yrange = smlm_experimental_locs.ynm.max() - smlm_experimental_locs.ynm.min()
 ####################
 def render_from_localisations(localisations, crop_size_nm = 3000, centerx = None, centery = None,precision_nm=None, random_seed=None, pixelsize=10, voxelsize=5):
+    """Image of the localisations in a square field, rendered with the VLab4Mic SMLM modality.
+
+    The localisations within crop_size_nm of (centerx, centery) (in nm from the
+    minimum x and y of the data; the centre of the data if None) are rescaled to span
+    the field and used as particle positions at z = 0, with no structure. They are
+    imaged as emitters (no localisation step) with a Gaussian of precision_nm (mean
+    locprecnm if None), at pixelsize and voxelsize nm, exposure time 1 s.
+
+    Returns
+    -------
+    list_of_positions : list of [x, y, z] relative positions
+    images : dict of images returned by run_simulation
+    experiment : the experiment used for the rendering
+    """
     if precision_nm is None:
         precision_nm = np.mean(localisations.locprecnm)
     minx = np.min(localisations.xnm)
@@ -99,7 +162,7 @@ structure = "7R5K"
 probe_template = "SNAP-tag"
 probe_target_type = "Sequence"
 probe_target_value = "ELAVGSL" # Sequence in the C-terminal of Nup96
-# Published labelling efficiency (Thevathasan et al. 2019), as in fig2_npc_panel
+# Published labelling efficiency (Thevathasan et al. 2019), as in archived/npc_panel.py
 snap_labelling_efficiency = 0.58  # Nup96-SNAP-tag (SMLM)
 modalities = ["SMLM", ]
 
@@ -111,15 +174,15 @@ _1, _2, experiment = experiments.image_vsample(
     probe_target_value=probe_target_value,
     labelling_efficiency=snap_labelling_efficiency,
     multimodal=modalities,
-    random_rotations=True,  # as in fig2_npc_panel
+    random_rotations=True,  # random in-plane rotation, as in archived/npc_panel.py
     SMLM={"exp_time": 0.0002},
     clear_experiment=True,
     run_simulation=False,
     random_seed=random_seed
 )
-results_directory = os.path.join(experiment.output_directory, experiment.date_as_string + 'NPC_quantification_SMLM')
+results_directory = os.path.join(experiment.output_directory, experiment.date_as_string + 'ed_fig3_smlm')
 os.makedirs(results_directory, exist_ok=True)
-output_prefix = os.path.join(results_directory, experiment.date_as_string + 'NPC_quantification_SMLM')
+output_prefix = os.path.join(results_directory, experiment.date_as_string + 'ed_fig3_smlm')
 
 experimental_img = np.array(rendered_smlm["SMLM"]["ch0"][0], dtype=int)
 background = 0

@@ -1,3 +1,36 @@
+"""Fig. 1b: diverse structures and probes, labelled models and SMLM images.
+
+Simulates one particle per structure in the default virtual sample (one
+particle at a random position in a 1 x 1 um field), with random seed 24 and
+SMLM at its defaults (Supp. Table S4):
+
+- nuclear pore complex (PDB 7R5K) with the GFP-nanobody against the Nup96
+  C-terminus (sequence ELAVGSL; degree of labelling 2);
+- clathrin-coated pit (PDB 1XI5) with a primary antibody against the heavy
+  chain (sequence EQATETQ; template degree of labelling) and a secondary
+  antibody against the primary (degree of labelling 1.5, wobble 15 deg);
+- T4 bacteriophage capsid (PDB 8GMO) with NHS-ester at 1% labelling
+  efficiency, randomly oriented with a 90 deg yz orientation;
+- HIV-1 capsid (PDB 3J3Y) with the Antibody template against p24 (sequence
+  SPRTLNA; degree of labelling 6). This fourth structure is not in the
+  Fig. 1b legend or in Supp. Table S2.
+
+Labelling efficiency is 1 except for the T4 capsid.
+
+Figures: the four labelled particles in one 3D rendering (NPC, clathrin,
+T4, HIV-1, side by side), and their SMLM images (central 400 x 400 nm,
+same order) with one 250 nm scale bar on the last (HIV-1) image. The 50 nm
+scale bars of the labelled structures are not drawn by the script.
+
+Run:   python fig1b_multiple_structures.py
+Parsing the four assemblies (8GMO and 3J3Y are large) takes several GB of
+memory and some minutes.
+
+Outputs, in the VLab4Mic output directory (~/vlab4mic_outputs), each
+prefixed with the date:
+- fig1b_multiple_structures_labelled.png: the 3D rendering;
+- fig1b_multiple_structures_image_simulations.png: the SMLM images.
+"""
 from vlab4mic.experiments import image_vsample
 import matplotlib.pyplot as plt
 from IPython.utils import io
@@ -45,7 +78,7 @@ image_outputs3, image_outputs_noiseless3, experiment3 = image_vsample(
     clear_experiment=True,
     random_seed=random_seed
 )
-############ Clathrin coated pit, primary and secodnary labelling
+############ Clathrin coated pit, primary and secondary labelling
 
 primary = dict(
     probe_template = "Antibody",
@@ -59,7 +92,7 @@ secondary = dict(
     probe_target_type = "Primary",
     probe_target_value = "Primary-clathrin",
     probe_DoL = 1.5,
-    probe_wobble_theta = 15,  # secondary antibody wobble (Supp. Table S1)
+    probe_wobble_theta = 15,  # secondary antibody wobble (Supp. Table S6)
 )
 image_outputs4, image_outputs_noiseless4, experiment4 = image_vsample(
     structure = "1XI5",
@@ -108,7 +141,7 @@ x0,x1 = figx*0.08, figx*0.59
 y0,y1 = figy*0.64, figy*0.82
 
 bbox = Bbox([[x0,y0],[x1,y1]])
-filename_ = experiment1.date_as_string + 'figS_multiple_structures_labelled.png'
+filename_ = experiment1.date_as_string + 'fig1b_multiple_structures_labelled.png'
 filename1 = os.path.join(experiment1.output_directory, filename_)
 fig.savefig(filename1, dpi=300, bbox_inches=bbox)
 
@@ -153,6 +186,6 @@ y0,y1 = figy*0.6, figy*0.89
 
 bbox = Bbox([[x0,y0],[x1,y1]])
 
-filename = experiment1.date_as_string + 'figS_multiple_structures_labelled_image_simulations.png'
+filename = experiment1.date_as_string + 'fig1b_multiple_structures_image_simulations.png'
 filename2 = os.path.join(experiment1.output_directory, filename)
 fig.savefig(filename2,dpi=300, bbox_inches=bbox)

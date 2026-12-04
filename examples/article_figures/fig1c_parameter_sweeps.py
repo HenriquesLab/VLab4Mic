@@ -1,10 +1,29 @@
-"""Fig. 1c: parameter choices on the HIV-1 capsid.
+"""Fig. 1c: parameter branching on the HIV-1 capsid (simulated images).
 
-HIV-1 capsid (3J3Y) labelled with the anti-p24 primary antibody, varying:
-- labelling efficiency 100, 50 and 20% (structural integrity 100%, SMLM),
-- structural integrity 100, 60 and 40% (labelling efficiency 100%, SMLM),
+One HIV-1 capsid (PDB 3J3Y) labelled with the anti-p24 primary antibody
+template, in a 300 x 300 x 100 nm field, random seed 1, structural
+integrity clusters of 20 A (subunits) and 100 A (neighbouring subunits).
+One parameter is varied at a time:
+- labelling efficiency 100, 50 and 20% (structural integrity 100%, SMLM);
+- structural integrity 100, 60 and 40% (labelling efficiency 100%, SMLM);
 - imaging method STED, SMLM and Airyscan (both at 100%), with the default
-  effective resolutions of Supp. Table S3.
+  effective resolutions of Supp. Table S4.
+
+Each of the nine panels is a separate realisation (a new labelled particle
+and virtual sample), imaged in all three methods, of which one is shown.
+The script makes only the simulated images: the labelled-particle
+renderings (epitopes blue, fluorophores magenta) and the dotted outline of
+the intact cone in the Fig. 1c legend are not drawn here.
+
+Run:   python fig1c_parameter_sweeps.py
+Parsing 3J3Y takes several GB of memory.
+
+Outputs, in the VLab4Mic output directory (~/vlab4mic_outputs), prefixed
+with the date:
+- fig1c_hiv_parameters.png: 3 x 3 grid of images (rows:
+  labelling efficiency, structural integrity, imaging method);
+- <date>_fig1c_hiv_parameters_parameters.yml: the parameters of the last
+  experiment (save_parameters).
 """
 
 import os
@@ -38,6 +57,8 @@ probe_name = list(experiment.probe_parameters)[0]
 
 
 def simulate(labelling_efficiency, structural_integrity, modality):
+    """Rebuild the labelled capsid and image one realisation in all three
+    methods; return frame 0 of the `modality` image and the experiment."""
     experiment.probe_parameters[probe_name]["labelling_efficiency"] = labelling_efficiency
     experiment.set_structural_integrity(structural_integrity=structural_integrity)
     experiment.build(modules=["particle"])
@@ -61,7 +82,7 @@ for ax, (title, (image, _)) in zip(axes.ravel(), panels):
 experiment = panels[-1][1][1]
 filename = os.path.join(
     experiment.output_directory,
-    experiment.date_as_string + "vlab4mic_fig1c_hiv_parameters.png",
+    experiment.date_as_string + "fig1c_hiv_parameters.png",
 )
 fig.savefig(filename, dpi=300, bbox_inches="tight")
 plt.close()

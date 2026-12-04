@@ -1,105 +1,102 @@
-"""Fig. 2: can an under-labelled PCNA trimer be told apart from a fully labelled one, and at which resolution?
+"""Extended Data Fig. 7a-c: resolving the PCNA trimer and its labelling by SMLM.
 
-PCNA (4ZTD) is labelled at SER-186 of each chain (site-specific, no
-linkage), i.e. three sites about 6 nm apart on a ring of ~3.3 nm radius
-(as in figS4_pcna_sites.py), and imaged by SMLM, seen from above, always
-in the same orientation (no random rotation), so that images can be
-compared pixel by pixel. The fully labelled trimer (labelling efficiency
-1, three labelled sites) is compared with trimers labelled at a lower
-labelling efficiency, where each site carries a label with that
-probability. The trimers are simulated with run_parameter_sweep over
-labelling efficiency x localisation precision: every repetition is one
-trimer with its own labelling and localisations. The localisations are
-rendered with a Gaussian of RENDERING_KERNEL_NM at every precision, so
-the image changes only through the spread of the localisations.
+Panels produced: Extended Data Fig. 7a-c are panels a-c of
+<date>ed_fig7abc_pcna_figure.png:
+- a: the same fully labelled trimer (simulated apart from the scored
+  trimers) imaged at every localisation precision. Scale bar 5 nm.
+- b: the percentage of fully labelled trimers whose triangle is resolved
+  (triangle score above the 95th percentile of N_NULL round spots), with a
+  95% Wilson interval; dotted line, the 5% expected by chance.
+- c: ROC AUC of fully labelled trimers against trimers at labelling
+  efficiency FIGURE_LE (0.5), from the triangle score, with a 95% bootstrap
+  interval; crosses, null control; dashed line, the AUC of a perfect count
+  of labelled sites, 1 - 0.5^3 / 2.
+The other outputs (below) are not in the article.
 
-The reference image is one fully labelled trimer (REFERENCE_LE) imaged at
-a localisation precision of REFERENCE_PRECISION_NM, simulated separately
-(its own seed, so it is not one of the trimers it is compared with).
+What is simulated: PCNA (PDB 4ZTD) labelled at the C-alpha of SER-186 of
+each chain with the Linker template at 0 nm from the epitope (no linkage
+error), giving three sites about 6 nm apart on a ring of ~3.3 nm radius
+(as in Extended Data Fig. 9a, ed_fig9a_pcna_site_specific_labelling.py).
+Trimers lie flat, seen from above, always in the same orientation (no
+random rotation), in a 100 x 100 x 50 nm field, imaged by SMLM with
+N_LOCALISATIONS (50) localisations per labelled site on average (Poisson),
+the same lateral and axial precision for every localisation of an image
+(PRECISIONS_NM: 1, 2, 3, 4.5 and 6.5 nm), rendered with a Gaussian of
+RENDERING_KERNEL_NM (1 nm) at every precision, at PIXEL_NM (0.5 nm) per
+pixel. Fully labelled trimers (labelling efficiency 1) are compared with
+trimers at LABELLING_EFFICIENCIES (0.3, 0.5, 0.8 and 1.0), where each site
+carries a label with that probability. The trimers are simulated with
+run_parameter_sweep over labelling efficiency x localisation precision:
+every repetition is one trimer with its own labelling and localisations.
 
-Every image is measured from its pixels only (the sweep gives images only):
-- generic descriptors (vlab4mic.analysis.distinguishability): "shape"
-  (radial profile, power spectrum, radius of gyration and principal axes,
-  independent of brightness) and "brightness" (total intensity above
-  background, which follows the number of labelled sites);
+Triangle score (panels b and c): the magnitude of the 3-fold angular
+Fourier component of the image around its centre of intensity, within
+TRIANGLE_R_NM (0.5-8 nm), normalised by the intensity there: 0 for a round
+spot, 1 for three point-like sites, independent of the in-plane
+orientation and of brightness. Before scoring, the image is smoothed by
+sqrt(precision^2 - RENDERING_KERNEL_NM^2), so each localisation is
+effectively rendered as a Gaussian as wide as the localisation precision.
+A trimer counts as resolved when its score beats 1 - TRIANGLE_FALSE_ALARM
+(95%) of the scores of N_NULL (1,000) round spots per precision: rings of
+the radius of the labelled sites with a Poisson number of localisations
+(as the trimer) at random angles, the same precision, rendering kernel and
+pixel size, drawn with numpy.
+
+Other descriptors, measured from the pixels only and scored but not in the
+article figure:
+- generic (vlab4mic.analysis.distinguishability): "shape" (radial profile,
+  power spectrum, radius of gyration and principal axes) and "brightness"
+  (total intensity above background);
 - PCNA descriptors, from the pixels within REGION_NM of the image centre
-  above an Otsu threshold, taken as points of the trimer:
-  - n_corners: occupied segments of the 3-fold ring (count_ring_corners,
-    fixed radius MEAN_RADIUS_PCNA_NM; a segment needs at least
-    MIN_SEGMENT_AREA_NM2 of bright pixels);
-  - n_peaks: separate intensity peaks (count_resolved_sites), at most 3;
-  - max_gap_deg: the largest gap in azimuth between ring points
-    (angular_gaps); a missing site leaves a gap of ~240 degrees;
-  - radius_nm: radius of a geometric circle fit to these points;
-- triangle_score: how strongly the image repeats three times per turn
-  around its centre of intensity (the magnitude of the 3-fold angular
-  Fourier component within TRIANGLE_R_NM, over the total intensity there):
-  0 for a round blob, 1 for three sharp points; independent of the
-  orientation of the trimer and of brightness. It is measured on the image
-  as SMLM images are usually rendered, each localisation a Gaussian as wide
-  as the localisation precision: the image is smoothed with
-  sqrt(precision^2 - RENDERING_KERNEL_NM^2) on top of its rendering kernel.
-  This suppresses the speckle of a finite number of localisations without
-  a free parameter. The triangle is "seen" when
-  the score of a fully labelled trimer beats 1 - TRIANGLE_FALSE_ALARM of the
-  scores of round blobs of the same size (N_NULL rings of the radius of the
-  labelled sites, with as many localisations as the trimer at random angles,
-  the same precision and rendering kernel, drawn with numpy);
-- similarity to the reference image, within 2 * REGION_NM of the image
-  centre (vlab4mic.analysis.metrics): "pearson_reference" (Pearson
-  correlation of the pixels; 0 for an image without labels).
+  above an Otsu threshold: n_corners (occupied segments of the 3-fold
+  ring, count_ring_corners at fixed radius MEAN_RADIUS_PCNA_NM, a segment
+  needing at least MIN_SEGMENT_AREA_NM2 of bright pixels), n_peaks
+  (count_resolved_sites, at most 3), max_gap_deg (largest gap in azimuth)
+  and radius_nm (geometric circle fit);
+- "pearson_reference": Pearson correlation, within 2 * REGION_NM of the
+  centre, with a reference image (one fully labelled trimer at
+  REFERENCE_PRECISION_NM, simulated with its own seed).
 
 The feature table (one row per image) is scored per localisation precision
 and labelling efficiency with distinguishability_from_features: out-of-fold
 ROC AUC of a classifier (fully labelled vs reduced labelling) with a 95%
 bootstrap interval, a null control (two random halves of the fully labelled
-trimers, expected 0.5) and a permutation p-value, for each feature set. The
-fully labelled trimers are simulated separately and shared by every
-labelling efficiency: a labelling efficiency of 1 compares two independent
-sets of fully labelled trimers, a negative control (expected 0.5).
+trimers, expected 0.5) and a permutation p-value (N_PERMUTATIONS), for each
+feature set. The fully labelled trimers are simulated once per precision and
+shared by every labelling efficiency; a labelling efficiency of 1 compares
+them with an independent set of fully labelled trimers, a negative control.
 auc_ideal = 1 - LE^3 / 2 is the AUC of a perfect count of labelled sites: a
 trimer labelled at LE still has all three sites labelled with probability
 LE^3, so no image feature can score higher.
 
-Outputs, in the VLab4Mic output directory (<date>fig2_pcna_labelling_...):
-pcna_pcna_figure.png, the main figure: (a) one fully labelled trimer imaged at
-every localisation precision, (b) the percentage of fully labelled trimers whose
-triangle is seen, with a 95% Wilson interval, at every precision, and (c)
-the distinguishability (AUC) of labelling efficiencies 1 and FIGURE_LE at
-every precision;
-features.csv (one row per image), distinguishability.csv (one row per
-localisation precision, labelling efficiency and feature set),
-triangle_recovery.csv (one row per precision), settings.json,
-reference.png (the reference image),
-feature_distributions.png, distinguishability_heatmap.png,
-auc_vs_labelling.png, and examples_LE<labelling efficiency>.png:
-N_EXAMPLES trimers per localisation precision (DNA-PAINT and dSTORM named,
-METHODS), those whose complete structure is detected (n_corners and
-n_peaks both 3) first and framed in green, with the number of such
-trimers, each with its Pearson correlation; their images and the
-reference are kept in examples.npz, so --features plots them again (a
-feature table from before the similarity descriptors cannot be scored).
+Outputs, in the VLab4Mic output directory, each file name starting with
+<date>: ed_fig7abc_pcna_figure.png (Extended Data Fig. 7a-c),
+ed_fig7_features.csv (one row per image), ed_fig7_distinguishability.csv
+(one row per localisation precision, labelling efficiency and feature
+set), ed_fig7_triangle_recovery.csv (panel b, one row per precision),
+ed_fig7_settings.json, ed_fig7_reference.png,
+ed_fig7_feature_distributions.png, ed_fig7_distinguishability_heatmap.png,
+ed_fig7_auc_vs_labelling.png, ed_fig7_examples_LE<labelling efficiency>.png
+(N_EXAMPLES trimers per precision, complete detections first),
+ed_fig7_models.png and ed_fig7_models_grid.png (one example trimer per
+competing model), and ed_fig7_examples.npz (example images, so --features
+plots them again).
 
-The competing models are shown with one example trimer each (fully
-labelled, and reduced at every labelling efficiency; a reduced example
-misses at least one site when one of N_MODEL_CANDIDATES realisations
-does), simulated apart from the scored trimers and imaged at every
-precision: models.png, its virtual sample (labelled sites filled, the
-unlabelled sites of the fully labelled trimer open) and its images, and
-models_grid.png, the pair of images (fully labelled | reduced) compared in
-each cell of the distinguishability map, laid out as the map and with the
-AUC of all features. These are kept in examples.npz too.
-
-Run:   python fig2_pcna_labelling_distinguishability.py
+Run:   python ed_fig7abc_pcna_distinguishability.py
 Score an existing feature table again, without simulating:
-       python fig2_pcna_labelling_distinguishability.py --features <...features.csv>
+       python ed_fig7abc_pcna_distinguishability.py --features <...ed_fig7_features.csv>
 
 Environment variables: VLAB4MIC_N_REALISATIONS (100 per model and
 condition; e.g. 5 for a quick run), VLAB4MIC_N_PERMUTATIONS (200),
 VLAB4MIC_N_WORKERS (1; sweeps and scoring in parallel processes),
 VLAB4MIC_SAVE_IMAGES (0; 1 saves the simulated images as TIFF, one folder
-per sweep, in <...>images: the scored trimers, the reference image and the
-example of each competing model at every precision).
+per sweep, in <date>ed_fig7_images).
+
+Runtime and memory: 25 sweeps of 100 trimers (5 precisions x (1 fully
+labelled + 4 reduced)) on small images, then 9 feature sets x 20
+conditions x 200 permutations, and 1,000 round spots per precision. The
+scoring dominates. Each worker holds its own sweep, so memory grows with
+VLAB4MIC_N_WORKERS; keep it at 1 or 2 on a laptop.
 """
 
 import json
@@ -142,7 +139,7 @@ PIXEL_NM = 0.5
 FOV_NM = 30  # common field of view of the generic descriptors
 
 LABELLING_EFFICIENCIES = [0.3, 0.5, 0.8, 1.0]  # 1: negative control
-# localisation precision (nm); 3 ~ DNA-PAINT, 6.5 ~ dSTORM (figS4_pcna_sites.py)
+# localisation precision (nm); 3 ~ DNA-PAINT, 6.5 ~ dSTORM (Helmerich et al. 2024)
 PRECISIONS_NM = [1, 2, 3, 4.5, 6.5]
 N_LOCALISATIONS = 50  # per labelled site
 RENDERING_KERNEL_NM = (
@@ -400,6 +397,7 @@ def site_radius(examples):
 
 
 def generic_columns():
+    """(descriptor, its column names) for every generic descriptor in GENERIC."""
     return [(name, feature_names(name)) for name in GENERIC]
 
 
@@ -477,10 +475,12 @@ def complete_detection(table):
 
 
 def example_key(precision, le):
+    """Key of the example images of a precision and labelling efficiency in ed_fig7_examples.npz."""
     return f"precision_{precision:g}_labelling_efficiency_{le:g}"
 
 
 def precision_label(precision):
+    """A precision in nm, with the SMLM method it stands for (METHODS), if any."""
     method = f" ({METHODS[precision]})" if precision in METHODS else ""
     return f"{precision:g} nm{method}"
 
@@ -497,6 +497,7 @@ def scale_bar(ax, colour="w"):
 
 
 def set_emitters(sweep, precision):
+    """Set the SMLM precision, localisations per site and rendering kernel of a sweep."""
     # the sweep adds the modality from these parameters before imaging; the
     # SMLM image renders the localisations, so its resolution is the
     # localisation precision (not the PSF width of lateral_resolution_nm)
@@ -545,6 +546,7 @@ def competing_models():
 
 
 def model_key(model, le):
+    """Key of the example of a competing model in ed_fig7_examples.npz."""
     return f"model_{model}_labelling_efficiency_{le:g}"
 
 
@@ -692,7 +694,7 @@ def plot_feature_distributions(features, prefix):
     axes[-1].legend(title="Precision (nm)", frameon=False, fontsize=7)
     fig.tight_layout()
     fig.savefig(
-        prefix + "feature_distributions.png", dpi=300, bbox_inches="tight"
+        prefix + "ed_fig7_feature_distributions.png", dpi=300, bbox_inches="tight"
     )
     plt.close(fig)
 
@@ -733,7 +735,7 @@ def plot_auc_vs_labelling(
     axes[0].set_ylabel("ROC AUC (full vs reduced labelling)")
     axes[-1].legend(title="Precision (nm)", frameon=False, fontsize=7)
     fig.tight_layout()
-    fig.savefig(prefix + "auc_vs_labelling.png", dpi=300, bbox_inches="tight")
+    fig.savefig(prefix + "ed_fig7_auc_vs_labelling.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -801,7 +803,7 @@ def plot_examples(features, examples, prefix):
         )
         fig.tight_layout()
         fig.savefig(
-            prefix + f"examples_LE{le:g}.png", dpi=300, bbox_inches="tight"
+            prefix + f"ed_fig7_examples_LE{le:g}.png", dpi=300, bbox_inches="tight"
         )
         plt.close(fig)
 
@@ -818,11 +820,13 @@ def plot_reference(reference, prefix):
         f"Reference: LE {REFERENCE_LE:g}, {REFERENCE_PRECISION_NM:g} nm",
         fontsize=9,
     )
-    fig.savefig(prefix + "reference.png", dpi=300, bbox_inches="tight")
+    fig.savefig(prefix + "ed_fig7_reference.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
 def model_title(model, le, n_sites):
+    """Title of a competing model in ed_fig7_models.png: its labelled sites and, for a reduced
+    model, the probability that all three sites are labelled."""
     if model == "full":
         return f"Fully labelled\n{n_sites}/{N_SEGMENTS} sites labelled"
     control = " (control)" if le == 1 else ""
@@ -881,7 +885,7 @@ def plot_models(examples, prefix):
         fontsize=10,
     )
     fig.tight_layout()
-    fig.savefig(prefix + "models.png", dpi=300, bbox_inches="tight")
+    fig.savefig(prefix + "ed_fig7_models.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -957,7 +961,7 @@ def plot_models_grid(examples, scores, prefix):
         ha="left",
         fontsize=10,
     )
-    fig.savefig(prefix + "models_grid.png", dpi=300, bbox_inches="tight")
+    fig.savefig(prefix + "ed_fig7_models_grid.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -1062,25 +1066,25 @@ def plot_figure(examples, recovery, scores, prefix):
         axis.set_xticks(precisions, ticks, fontsize=8)
         axis.set_xlabel("Localisation precision (nm)")
         axis.spines[["top", "right"]].set_visible(False)
-    fig.savefig(prefix + "pcna_figure.png", dpi=300, bbox_inches="tight")
+    fig.savefig(prefix + "ed_fig7abc_pcna_figure.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
 def main():
+    """Simulate (or read --features), score every feature set, and save the tables and figures."""
     if "--features" in sys.argv:
         features_path = sys.argv[sys.argv.index("--features") + 1]
         features = pd.read_csv(features_path)
-        prefix = features_path.replace("features.csv", "")
+        prefix = features_path.replace("ed_fig7_features.csv", "")
         examples = {}
-        if os.path.exists(prefix + "examples.npz"):
-            examples = dict(np.load(prefix + "examples.npz"))
+        if os.path.exists(prefix + "ed_fig7_examples.npz"):
+            examples = dict(np.load(prefix + "ed_fig7_examples.npz"))
     else:
         prefix = os.path.join(
             str(output_path),
-            ExperimentParametrisation().date_as_string
-            + "fig2_pcna_labelling_",
+            ExperimentParametrisation().date_as_string,
         )
-        images_dir = prefix + "images" if SAVE_IMAGES else None
+        images_dir = prefix + "ed_fig7_images" if SAVE_IMAGES else None
         blocks = [
             (model, precision, le)
             for model in MODELS
@@ -1124,16 +1128,16 @@ def main():
             for key, images in found.items()
         }
         features = feature_table(tables)
-        features.to_csv(prefix + "features.csv", index=False)
+        features.to_csv(prefix + "ed_fig7_features.csv", index=False)
         examples["reference"] = reference
         examples.update(model_examples)
-        np.savez_compressed(prefix + "examples.npz", **examples)
+        np.savez_compressed(prefix + "ed_fig7_examples.npz", **examples)
         settings = {
             k: v
             for k, v in globals().items()
             if k.isupper() and isinstance(v, (int, float, str, list, dict))
         }
-        with open(prefix + "settings.json", "w") as handle:
+        with open(prefix + "ed_fig7_settings.json", "w") as handle:
             json.dump(settings, handle, indent=1, default=str)
 
     if "reference" in examples:
@@ -1165,7 +1169,7 @@ def main():
     scores = pd.concat(scores, ignore_index=True)
     # AUC of a perfect count of labelled sites: the ceiling of any feature
     scores["auc_ideal"] = 1 - scores.labelling_efficiency**N_SEGMENTS / 2
-    scores.to_csv(prefix + "distinguishability.csv", index=False)
+    scores.to_csv(prefix + "ed_fig7_distinguishability.csv", index=False)
 
     fig = plot_distinguishability_heatmaps(
         scores,
@@ -1189,12 +1193,12 @@ def main():
         1.0 + len(panels) * (0.8 + 0.45 * n_le), 1.5 + 0.5 * n_precision
     )
     fig.savefig(
-        prefix + "distinguishability_heatmap.png", dpi=300, bbox_inches="tight"
+        prefix + "ed_fig7_distinguishability_heatmap.png", dpi=300, bbox_inches="tight"
     )
     plt.close(fig)
     plot_auc_vs_labelling(scores, prefix)
     recovery = triangle_recovery(features, site_radius(examples))
-    recovery.to_csv(prefix + "triangle_recovery.csv", index=False)
+    recovery.to_csv(prefix + "ed_fig7_triangle_recovery.csv", index=False)
     print(recovery.round(3).to_string(index=False))
     if (
         model_key("full", 1.0) + "_images" in examples

@@ -1,10 +1,10 @@
-"""Supp. Fig. S7: HIV-1 capsid response to labelling efficiency and structural integrity.
+"""Extended Data Fig. 2a-b: HIV-1 capsid response to labelling efficiency and structural integrity.
 
 Can an intact HIV-1 capsid be told apart from the same capsid with reduced
 structural integrity, and how does that depend on labelling efficiency?
 
-Same approach as Fig. 2 (fig2_clathrin_distinguishability.py) and the
-Methods ("Repeated realisations and the distinguishability score"): every
+Same approach as Fig. 2 (fig2_distinguishability.py) and the Methods
+("Repeated realisations and the distinguishability score"): every
 repetition of run_parameter_sweep is an independent realisation, one capsid
 with its own random labelling, structural integrity, orientation, position
 and noise. The features of every image are computed by the sweep
@@ -32,24 +32,43 @@ Sample: one capsid (3J3Y) per realisation, anti-p24 primary antibody
 template, uniformly random orientation and in-plane rotation, random
 position within +-POSITION_JITTER_NM, in a FOV_NM x FOV_NM x 100 nm field,
 imaged by STED, SMLM and Airyscan with their default parameters (Supp.
-Table 3). Structural integrity clusters: 20 A (subunits) and 100 A
-(neighbouring subunits).
+Table S4). Structural integrity clusters: 20 A (subunits) and 100 A
+(neighbouring subunits). Labelling efficiencies: LABELLING_EFFICIENCIES
+(9 values, 0.001-1); integrities 1, 0.75, 0.5 and 0.25; N_REALISATIONS
+realisations per condition; one seed per labelling efficiency, drawn from
+RANDOM_SEED in SEED_ORDER.
 
-Outputs, in the VLab4Mic output directory (<date>figS7_hiv_...):
-- features.csv: one row per image;
-- response.csv: one row per labelling efficiency, integrity and imaging
-  method (AUC, interval, null control, p-value, brightness control);
-- response_heatmaps.png/.pdf/.svg: AUC (top) and brightness-alone AUC
-  (bottom) against labelling efficiency and integrity, one panel per method;
-- examples.npz and examples.json: realisation 0 of every condition and
-  method (image summed over frames) and its pixel size;
-- examples.png/.pdf/.svg: gallery of those images at GALLERY_LE;
-- settings.json.
+Figure panels:
+- Extended Data Fig. 2a: ed_fig2a_examples.png (rows imaging methods; columns
+  structural integrity 1, 0.75, 0.5, 0.25 at each of GALLERY_LE, cropped
+  to GALLERY_CROP_NM around the particle, one intensity scale per method
+  and labelling efficiency, SCALE_BAR_NM scale bar on the first SMLM
+  panel).
+- Extended Data Fig. 2b: top row of ed_fig2b_response_heatmaps.png (shape-feature
+  AUC, colour scale from 0.5). The dashed outlines of non-significant cells
+  (p >= 0.05) in the legend are not drawn by the script; the p-values are
+  in ed_fig2_response.csv. The bottom row (brightness-alone AUC) is an extra
+  output; the legend puts that control in the Source Data.
 
-Run:   python figS7_hiv_response.py
+Outputs, in the VLab4Mic output directory (~/vlab4mic_outputs), each
+prefixed with the date:
+- ed_fig2_features.csv: one row per image;
+- ed_fig2_response.csv: one row per labelling efficiency, integrity and
+  imaging method (AUC, interval, null control, p-value, brightness control);
+- ed_fig2b_response_heatmaps.png/.pdf/.svg: AUC (top) and brightness-alone
+  AUC (bottom) against labelling efficiency and integrity, one panel per
+  method;
+- ed_fig2_examples.npz and ed_fig2_examples.json: realisation 0 of every
+  condition and method (image summed over frames) and its pixel size;
+- ed_fig2a_examples.png/.pdf/.svg: gallery of those images at GALLERY_LE;
+- ed_fig2_settings.json.
+
+Run:   python ed_fig2_hiv_response.py
 Score an existing feature table again, without simulating:
-       python figS7_hiv_response.py --features <...features.csv>
-(the gallery is redrawn from examples.npz if it is next to the table)
+       python ed_fig2_hiv_response.py --features <...ed_fig2_features.csv>
+(the gallery is redrawn from ed_fig2_examples.npz if it is next to the
+table; the outputs go to the output directory, with the date prefix of the
+input table)
 
 Environment variables: VLAB4MIC_N_REALISATIONS (100 per condition; e.g. 5
 for a quick run), VLAB4MIC_N_PERMUTATIONS (200), VLAB4MIC_N_WORKERS (1;
@@ -140,23 +159,27 @@ def simulate(job):
 
 
 def example_key(example):
+    """Key of one example image: <method>_le<efficiency>_si<integrity>."""
     return (f"{example['modality']}_le{example['labelling_efficiency']:g}"
             f"_si{example['structural_integrity']:g}")
 
 
 def save_examples(examples, prefix):
-    np.savez_compressed(prefix + "examples.npz",
+    """Save the example images (ed_fig2_examples.npz) and their metadata (ed_fig2_examples.json)."""
+    np.savez_compressed(prefix + "ed_fig2_examples.npz",
                         **{example_key(e): e["image"] for e in examples})
-    with open(prefix + "examples.json", "w") as handle:
+    with open(prefix + "ed_fig2_examples.json", "w") as handle:
         json.dump([{k: v for k, v in e.items() if k != "image"} | {"key": example_key(e)}
                    for e in examples], handle, indent=1)
 
 
 def load_examples(prefix):
-    if not (os.path.exists(prefix + "examples.npz") and os.path.exists(prefix + "examples.json")):
+    """Load the examples saved by save_examples, or None if they are missing."""
+    if not (os.path.exists(prefix + "ed_fig2_examples.npz")
+            and os.path.exists(prefix + "ed_fig2_examples.json")):
         return None
-    images = np.load(prefix + "examples.npz")
-    with open(prefix + "examples.json") as handle:
+    images = np.load(prefix + "ed_fig2_examples.npz")
+    with open(prefix + "ed_fig2_examples.json") as handle:
         return [dict(e, image=images[e["key"]]) for e in json.load(handle)]
 
 
@@ -180,13 +203,15 @@ def score(features):
 
 
 def save_figure(fig, path_without_extension):
+    """Save fig as PNG, PDF and SVG, then close it."""
     for extension in ("png", "pdf", "svg"):
         fig.savefig(f"{path_without_extension}.{extension}", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
 def make_heatmaps(scores, prefix):
-    """AUC (shape features) and brightness-alone AUC, as in Fig. 2b."""
+    """AUC (shape features, top) and brightness-alone AUC (bottom) heatmaps,
+    one column per method, drawn as in Fig. 2b."""
     data = scores.copy()
     data["labelling efficiency"] = data.labelling_efficiency
     data["structural integrity"] = data.structural_integrity
@@ -199,7 +224,7 @@ def make_heatmaps(scores, prefix):
             facet="modality_name", facet_order=MODALITIES, metric=metric, axes=axes[row])
         for ax, modality in zip(axes[row], MODALITIES):
             ax.set_title(f"{modality.replace('AiryScan', 'Airyscan')}, {title}")
-    save_figure(fig, prefix + "response_heatmaps")
+    save_figure(fig, prefix + "ed_fig2b_response_heatmaps")
 
 
 def crop_on_particle(image, pixelsize_nm, size_nm=GALLERY_CROP_NM):
@@ -253,19 +278,21 @@ def make_gallery(examples, prefix):
                     ax.set_xlim(xlim)
                     ax.set_ylim(ylim)
     fig.subplots_adjust(wspace=0.04, hspace=0.06)
-    save_figure(fig, prefix + "examples")
+    save_figure(fig, prefix + "ed_fig2a_examples")
 
 
 def main():
+    """Simulate (or read --features), score, and save tables and figures."""
     examples = None
     if "--features" in sys.argv:
         features_path = sys.argv[sys.argv.index("--features") + 1]
         features = pd.read_csv(features_path)
-        prefix = features_path.replace("features.csv", "")
-        examples = load_examples(prefix)
+        examples = load_examples(features_path.replace("ed_fig2_features.csv", ""))
+        prefix = os.path.join(str(output_path),
+                              os.path.basename(features_path).replace("ed_fig2_features.csv", ""))
     else:
         prefix = os.path.join(str(output_path),
-                              ExperimentParametrisation().date_as_string + "figS7_hiv_")
+                              ExperimentParametrisation().date_as_string)
         seeds = dict(zip(SEED_ORDER,
                          np.random.SeedSequence(RANDOM_SEED).generate_state(len(SEED_ORDER))))
         jobs = [(le, int(seeds[le])) for le in LABELLING_EFFICIENCIES]
@@ -277,16 +304,16 @@ def main():
         else:
             outputs = [simulate(job) for job in tqdm(jobs, desc="sweeps")]
         features = pd.concat([table for table, _ in outputs], ignore_index=True)
-        features.to_csv(prefix + "features.csv", index=False)
+        features.to_csv(prefix + "ed_fig2_features.csv", index=False)
         examples = [example for _, block in outputs for example in block]
         save_examples(examples, prefix)
         settings = {k: v for k, v in globals().items()
                     if k.isupper() and isinstance(v, (int, float, str, list, dict))}
-        with open(prefix + "settings.json", "w") as handle:
+        with open(prefix + "ed_fig2_settings.json", "w") as handle:
             json.dump(settings, handle, indent=1, default=str)
 
     scores = score(features)
-    scores.to_csv(prefix + "response.csv", index=False)
+    scores.to_csv(prefix + "ed_fig2_response.csv", index=False)
     make_heatmaps(scores, prefix)
     if examples:
         make_gallery(examples, prefix)

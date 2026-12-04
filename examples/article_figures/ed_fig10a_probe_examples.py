@@ -1,3 +1,20 @@
+"""Extended Data Fig. 10a: probe models.
+
+Builds four probe templates and draws each one as its atomic model (grey,
+translucent) with its fluorophore sites (purple, #984ea3): Nanobody (7MFV,
+DoL 2), Antibody (1HZH, DoL 4), GFP (6YLQ) and GFP_w_nanobody (6XZF,
+DoL 2). For the nanobody, antibody and GFP-nanobody, the drawn fluorophores
+are a fixed set of conjugation sites (exact_dol), as many as the degree of
+labelling; for GFP all emitter sites are drawn. The probes are built with
+generate_virtual_sample on its default structure (1XI5), which is not
+drawn (random seed 24). Axes are hidden and no scale bars are drawn; they
+are added when the figure is assembled.
+
+Run:     python ed_fig10a_probe_examples.py
+Cost:    light (probe models only; no image is simulated).
+Output, in the VLab4Mic output directory: <date>ed_fig10a_probe_examples.png
+"""
+
 from vlab4mic import experiments
 import matplotlib.pyplot as plt
 import os
@@ -111,6 +128,6 @@ for i, probename in enumerate(plotting_parameters):
         axesoff=True,)
 plt.tight_layout()
 
-filename = my_experiment.date_as_string + 'figS_probe_examples.png'
+filename = my_experiment.date_as_string + 'ed_fig10a_probe_examples.png'
 filename2 = os.path.join(my_experiment.output_directory, filename)
 fig.savefig(filename2,dpi=300, bbox_inches='tight')

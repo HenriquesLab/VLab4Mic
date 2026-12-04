@@ -1,3 +1,28 @@
+"""Extended Data Fig. 9a: single-channel site-specific labelling of PCNA.
+
+Simulates the human PCNA homotrimer (PDB 4ZTD) labelled at the C-alpha atom
+of SER-186 in every chain. The probe is the Linker template placed at 0 nm
+from the epitope, with a fluorophore of constant emission (100,000
+photons/s), so each target site carries one emitter and there is no linkage
+error. One particle is placed in a 500 x 500 x 100 nm virtual sample
+(NumPy random seed 44).
+
+The sample is imaged with two modalities built from the SMLM template,
+SMLM1 and SMLM2: Gaussian PSF of standard deviation 2 nm and 1 nm, 2 nm
+pixels, 1 nm PSF voxels, 500 nm depth of field and 1 s exposure.
+Localisation simulation is switched off (simulate_localistations=False), so
+the emitters are imaged directly through these Gaussian PSFs instead of
+being simulated as localisations with a localisation precision.
+
+Panels, left to right: target sites (SER-186) on the atoms of the
+structure (x axis in nm); the 2 nm image; the 1 nm image. The images are
+centre crops (zoom 0.88) with 20 nm scale bars.
+
+Run:     python ed_fig9a_pcna_site_specific_labelling.py
+Cost:    light (one small structure, two images).
+Output, in the VLab4Mic output directory: ed_fig9a_site_specific_labelling.png
+"""
+
 from vlab4mic.experiments import image_vsample
 import matplotlib.pyplot as plt
 import os
@@ -114,6 +139,6 @@ scalebar = AnchoredSizeBar(ax3.transData,
 ax3.add_artist(scalebar)
 
 # save figure
-filename = os.path.join(my_experiment.output_directory, 'FigureS_site_specific_labelling.png')
+filename = os.path.join(my_experiment.output_directory, 'ed_fig9a_site_specific_labelling.png')
 fig.savefig(filename, dpi=300, bbox_inches='tight')
 plt.close()

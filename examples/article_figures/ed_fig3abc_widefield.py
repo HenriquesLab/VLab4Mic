@@ -1,3 +1,55 @@
+"""Widefield column of Extended Data Fig. 3a/b/c: NPCs placed at the local maxima of an experimental widefield image.
+
+This script makes the widefield experimental and simulated images that
+ed_fig3abc_quantifications.py assembles into Extended Data Fig. 3 (a: images,
+b: intensity histograms, c: cumulative distributions and Wasserstein W1 distance).
+
+What it does
+- Downloads the experimental widefield image of Nup96-GFP from Thevathasan et al. 2019
+  (BioImage Archive S-BIAD8, Gallery Fig 1/Widefield/GFP_Gallery-Widefield_190124_1.tif)
+  and keeps a crop of 60 x 60 pixels (6 µm at 100 nm per pixel) centred at pixel
+  (238, 234), inside the nucleus.
+- Downloads the 2D SMLM localisations of the same study
+  (dSTORM2D/SNAP_Gallery-STORM-2D_181214_1_sml.csv, first localisation of each
+  group only); the mean fitted PSF width (PSFxnm) becomes the widefield PSF sigma.
+- Detects local maxima in the crop (background: crop minimum, Gaussian smoothing
+  sigma 0.5 px, threshold 2000, minimum distance 100 nm) and places one NPC at each.
+- NPC model: PDB 7R5K, labelled at the Nup96 C-terminus (sequence ELAVGSL) with the
+  anti-GFP nanobody template ("GFP_w_nanobody", degree of labelling 2) at a labelling
+  efficiency of 0.613, random in-plane rotation, random seed 24.
+- Simulates widefield with pixel size 100 nm and detection efficiency (binomial p) 0.8.
+  The camera baseline is the background of the experimental crop (5th percentile of
+  the smoothed image) and the read noise its background noise. The simulation is run
+  twice: the exposure time (first 10 ms) is scaled so that the median NPC intensity
+  matches the experimental one.
+- Side analyses, not part of Extended Data Fig. 3: circle fits (radius 40-70 nm) at the
+  native pixel size and after upsampling to 15 nm, and the apparent blob size (FWHM of
+  a 2D Gaussian fitted around each NPC position) with a one- vs two-component
+  Gaussian mixture fit.
+- Computes per-image intensity histograms (minimum subtracted, up to the 99.9th
+  percentile, and normalised to it) as a quick check; the histograms of the figure are
+  recomputed by ed_fig3abc_quantifications.py from the saved TIFF files.
+
+How to run
+    python ed_fig3abc_widefield.py
+Run the five method scripts (ed_fig3abc_widefield.py, ed_fig3abc_confocal.py,
+ed_fig3abc_airyscan.py, ed_fig3abc_sted.py, ed_fig3abc_smlm.py) in any order, one
+at a time, then ed_fig3abc_quantifications.py, which reads the TIFF files below.
+Needs an internet connection to download the experimental image and localisations.
+
+Runtime and memory
+The simulation runs twice and is memory hungry (several GB). Do not run several of
+these scripts in parallel.
+
+Outputs, in YYYYMMDD_ed_fig3_widefield/ of the VLab4Mic output directory (~/vlab4mic_outputs,
+or VLAB4MIC_OUTPUT_DIR if set); every file name starts with YYYYMMDD_ed_fig3_widefield
+- _experimental.tif, _simulated.tif: experimental crop and simulated image (float32,
+  ImageJ TIFF with the pixel size), the inputs of ed_fig3abc_quantifications.py
+- _measurements.csv, _fwhm_bimodal_fit.csv, _circle_fit_failures.csv (if any) and
+  YYYYMMDD_ed_fig3_widefield.png: circle radii and blob sizes, with the images side by side
+- _intensity_histograms.png, _intensity_histograms.csv,
+  _intensity_histograms_summary.csv: per-image intensity histograms
+"""
 from vlab4mic import experiments
 from vlab4mic.analysis import metrics
 import pandas as pd
@@ -21,7 +73,7 @@ structure = "7R5K"
 probe_template = "GFP_w_nanobody"
 probe_target_type = "Sequence"
 probe_target_value = "ELAVGSL" # Sequence in the C-terminal of Nup96
-# Published labelling efficiency (Thevathasan et al. 2019), as in fig2_npc_panel
+# Published labelling efficiency (Thevathasan et al. 2019), as in archived/npc_panel.py
 gfp_nanobody_labelling_efficiency = 0.613  # Nup96-GFP + anti-GFP nanobody
 probe_DoL = 2
 modalities = ["Widefield", ]
@@ -49,14 +101,14 @@ _1, _2, experiment = experiments.image_vsample(
     probe_DoL=probe_DoL,
     labelling_efficiency=gfp_nanobody_labelling_efficiency,
     multimodal=modalities,
-    random_rotations=True,  # as in fig2_npc_panel
+    random_rotations=True,  # random in-plane rotation, as in archived/npc_panel.py
     clear_experiment=True,
     run_simulation=False,
     random_seed=random_seed
 )
-results_directory = os.path.join(experiment.output_directory, experiment.date_as_string + 'NPC_quantification_Widefield')
+results_directory = os.path.join(experiment.output_directory, experiment.date_as_string + 'ed_fig3_widefield')
 os.makedirs(results_directory, exist_ok=True)
-output_prefix = os.path.join(results_directory, experiment.date_as_string + 'NPC_quantification_Widefield')
+output_prefix = os.path.join(results_directory, experiment.date_as_string + 'ed_fig3_widefield')
 
 # Get a crop of the experimental image to reduce the field of view
 experimental_img = np.array(img_tif, dtype=int)
@@ -65,12 +117,12 @@ halfpatch = 30 # same field of view as STED (6 µm)
 # crop inside the nucleus with the lowest out-of-focus background relative to the NPC signal
 centery, centerx = 238, 234
 experimental_img_processed = experimental_img[centery-halfpatch:centery+halfpatch, centerx-halfpatch:centerx+halfpatch]
-# parameters from experimental image metadata
+# background: minimum of the crop; pixel size from the experimental image metadata
 background = experimental_img_processed.min() # background level
 min_distance = 1*pixelsize # in physical size, in nm
 min_distance_px = int(np.ceil(min_distance / pixelsize))
 
-# parameters for spot detection (maxima at the image edges excluded): sigma of fig2_npc_panel.py;
+# parameters for spot detection (maxima at the image edges excluded): sigma of archived/npc_panel.py;
 # threshold in the gap between the maxima of the background (< 500 counts above the crop
 # minimum) and the NPC blobs (> 3500)
 sigma = 0.5 # in pixels
@@ -82,8 +134,10 @@ expected_min_radius = 40  # in nanometers
 expected_MAX_radius = 70  # in nanometers
 
 def to_uint8(img):
-    # scale the full intensity range to 0-255; casting 16-bit data to uint8
-    # directly wraps values modulo 256
+    """Image scaled from its minimum to its maximum onto 0-255, as uint8, for the circle fit.
+
+    Casting 16-bit data to uint8 directly would wrap values modulo 256.
+    """
     img = np.asarray(img, dtype=float)
     img = img - img.min()
     return np.uint8(img / img.max() * 255) if img.max() > 0 else np.uint8(img)
@@ -111,6 +165,7 @@ def fit_circles(img, pixelsize, image_label, method):
         return None
 
 def upsample(img):
+    """img resampled (cubic spline) from pixelsize to upsampled_pixelsize."""
     return ndimage.zoom(np.asarray(img, dtype=float), pixelsize / upsampled_pixelsize, order=3)
 
 #### Circle fit at the native pixel size, and on images upsampled to the STED pixel size
@@ -131,6 +186,7 @@ def fit_both(img, image_label):
 blob_half_window_nm = 300
 
 def gaussian_2d(xy, amplitude, x0, y0, s, offset):
+    """Isotropic 2D Gaussian with offset at the (x, y) grid xy, flattened for curve_fit."""
     x, y = xy
     return (amplitude * np.exp(-((x - x0)**2 + (y - y0)**2) / (2 * s**2)) + offset).ravel()
 
@@ -174,8 +230,8 @@ experiment.set_virtualsample_params(
 experiment.build(modules=["coordinate_field", "imager"])
 
 # Run simulation
-## Modality parameter of pixelsize_nm is set to match Thevathasan et al. 2019.
-## All other parameters are estimations to emulate Thevathasan et al. 2019 Widefield modality
+## Pixel size matches Thevathasan et al. 2019; the PSF sigma is the mean fitted PSF width
+## of their SMLM localisations, and the camera and exposure settings are fitted below
 widefield_lateral_resolution_nm = np.mean(smlm_experimental_locs.PSFxnm)
 experiment.update_modality(
     modality_name="Widefield",

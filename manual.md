@@ -400,7 +400,7 @@ score = distinguishability_from_replicates(results_a, results_b, modality="SMLM"
 score["auc"], score["auc_interval"], score["p_value"], score["null_auc"]
 ```
 
-To score a whole parameter sweep, compute the features of every image as sweep metrics (`feature_metrics`, passed as `custom_metrics` to `run_parameter_sweep`) and score the feature table with `distinguishability_from_features`; `distinguishability_sweep` runs both structures over a sweep in one call. The distinguishability notebook and `examples/article_figures/fig2_clathrin_distinguishability.py` show the full analysis.
+To score a whole parameter sweep, compute the features of every image as sweep metrics (`feature_metrics`, passed as `custom_metrics` to `run_parameter_sweep`) and score the feature table with `distinguishability_from_features`; `distinguishability_sweep` runs both structures over a sweep in one call. The distinguishability notebook and `examples/article_figures/fig2_distinguishability.py` show the full analysis.
 
 Measurements on single particles (ring radius and width, apparent breaks, detected corners, resolved sites) are in `vlab4mic.analysis.particle_measures`, e.g. `ring_measures(localisations)` or `sites_resolved(localisations, 3)`.
 
