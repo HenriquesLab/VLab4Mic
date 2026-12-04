@@ -74,9 +74,9 @@ Extended Data Fig. 4e), ed_fig4_settings.json and ed_fig4_examples.npz (the
 structure, fluorophores and example images, so --features plots them
 again). With VLAB4MIC_SAVE_IMAGES=1, also images/<probe>_<method>.tif.
 
-Run:   python edfig4bcde_radius.py
+Run:   python ed_fig4bcde_radius.py
 Score an existing feature table again, without simulating:
-       python edfig4bcde_radius.py --features <folder>/ed_fig4_features.csv
+       python ed_fig4bcde_radius.py --features <folder>/ed_fig4_features.csv
 (the sweep is scored again from ed_fig4_sweep_features.csv in the same
 folder, if there is one)
 

@@ -131,7 +131,7 @@ os.makedirs(output_dir, exist_ok=True)
 # split_z: False counts corners on both rings of the pore together,
 # True keeps only the ring above the mean z (one side of the pore)
 SPLIT_Z_CONDITIONS = {"Both rings": False, "One ring": True}
-# colours not used for probes or imaging methods in edfig4bcde_radius.py
+# colours not used for probes or imaging methods in ed_fig4bcde_radius.py
 SIDES_COLOURS = {"Both rings": "#94b76c", "One ring": "#b0549f"}  # sage green, magenta
 min_locs_per_segment = 4
 n_corners = 8

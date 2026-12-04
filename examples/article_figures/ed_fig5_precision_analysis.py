@@ -21,7 +21,7 @@ ELAVGSL) labelled with the three probes of the ring radius comparison
 (SNAP-tag; anti-GFP nanobody, degree of labelling 2; GFP at labelling
 efficiency 1 with an anti-GFP antibody) at the published labelling
 efficiencies 0.58, 0.613 and 0.653 (Thevathasan et al. 2019), as in
-edfig4bcde_radius.py. One pore per 600 x 600 x 100 nm field, pore axis
+ed_fig4bcde_radius.py. One pore per 600 x 600 x 100 nm field, pore axis
 along z, random in-plane rotation, SMLM with 5 localisations per
 fluorophore on average (SMLM.yaml default).
 
@@ -118,7 +118,7 @@ PUBLISHED_RADIUS_NM = {
 LABEL_COLOURS = {"SNAP-tag": "C0", "anti-GFP nanobody": "C1", "anti-GFP antibody": "C2"}
 
 # fixed mode: (lateral, axial) precision in nm. 5/5: SMLM.yaml default, used in the other
-# figures (e.g. the ring radii of edfig4bcde_radius.py); 5/12.5: routine astigmatic 3D
+# figures (e.g. the ring radii of ed_fig4bcde_radius.py); 5/12.5: routine astigmatic 3D
 # (axial 2.5 x lateral); 10/10: a conservative precision
 FIXED_PRECISIONS_NM = [(5, 5), (5, 12.5), (10, 10)]
 FIXED_PHOTONS = 1000  # photons per localisation in the fixed mode (brightness only)
