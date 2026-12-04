@@ -15,8 +15,8 @@ the expanded sample is plotted.
 
 Panels, left to right: target sites (lysines) on the atoms of the
 structure; the expanded virtual sample; the simulated SMLM image. The
-scale bar is 100 pixels long and labelled "500 nm"; at the default SMLM
-pixel size (2 nm) 100 pixels are 200 nm in expanded units.
+scale bar is 200 nm in expanded units (100 pixels at the default SMLM
+pixel size of 2 nm).
 
 Run:     python si_fig1_alphafold.py   (after setting `structure`)
 Cost:    moderate; the sample is imaged twice in two modalities.
@@ -31,6 +31,9 @@ from vlab4mic import experiments
 from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
 from matplotlib.ticker import FuncFormatter
 np.random.seed(44)
+
+smlm_pixelsize = 2  # nm, default SMLM detector pixel size
+scale_bar_nm = 200  # in expanded units
 
 structure = "PATH/TO/YOUR/LOCAL/MODEL/AF-P00520-F1-model_v6.cif"
 # name shown in the figure title
@@ -113,7 +116,7 @@ ax.set_xticks([])
 ax.set_yticks([])
 ax.set_title('Simulated SMLM Image')
 scalebar = AnchoredSizeBar(ax.transData,
-                           100, '500 nm', 'lower right', 
+                           '', 'lower right',
                            pad=2,
                            color='white',
                            frameon=False,
