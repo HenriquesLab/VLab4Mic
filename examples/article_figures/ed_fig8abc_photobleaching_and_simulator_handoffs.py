@@ -91,7 +91,7 @@ PROBE_TEMPLATE = "Nanobody"
 PROBE_TARGET_TYPE = "Sequence"
 PROBE_TARGET_VALUE = "LAVGS"
 PROBE_DOL = 4
-DISTANCE_TO_EPITOPE = 1.0
+DISTANCE_TO_EPITOPE = 40.0
 
 # Virtual sample configuration (same for both)
 NUMBER_OF_PARTICLES = 1
