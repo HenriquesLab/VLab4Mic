@@ -10,7 +10,7 @@ python path/to/script.py
 
 ## Table of available scripts
 
-The scripts that generate the figures of the VLab4Mic article are in [`article_figures/`](article_figures/). To run them all into one folder, use `python generate_figures.py --output-dir <folder>` from the repository root (see `python generate_figures.py --help`). Output names start with the figure and panel they belong to, e.g. `ed_fig2b_...`.
+The scripts that generate the figures of the VLab4Mic article are in [`article_figures/`](article_figures/). Its [README](article_figures/README.md) lists which script makes each figure. To run them all into one folder, use `python generate_figures.py --output-dir <folder>` from the repository root (see `python generate_figures.py --help`). Output names start with the figure and panel they belong to, e.g. `ed_fig2b_...`.
 
 
 | Category | Description | File |
