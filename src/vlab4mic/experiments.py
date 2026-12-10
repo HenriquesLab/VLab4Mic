@@ -27,6 +27,7 @@ from vlab4mic.utils.io.yaml_functions import load_yaml
 import numpy as np
 import os
 import copy
+import tifffile as tif
 from vlab4mic.utils.io import yaml_functions
 from IPython.utils import io
 from pathlib import Path
@@ -87,6 +88,7 @@ class ExperimentParametrisation:
 
     def __post_init__(self):
         self.output_directory = str(output_path)
+        self.replicates_directory = None
         pck_dir = os.path.dirname(os.path.abspath(vlab4mic.__file__))
         local_dir = os.path.join(pck_dir, "configs")
         self.configuration_path = local_dir
@@ -1014,6 +1016,8 @@ class ExperimentParametrisation:
         n_replicates: int,
         modality: str = "All",
         export_directory: str = None,
+        name: str = None,
+        stack_images: bool = True,
     ):
         """
         Simulate independent realisations of the virtual sample at fixed parameters.
@@ -1027,6 +1031,14 @@ class ExperimentParametrisation:
         and imager; the last realisation is kept as the experiment's
         virtual sample.
 
+        When export_directory is given, a new directory
+        <export_directory>/<name>_replicates (with a counter if it exists)
+        is created, and the parameters and the emitter and localisation
+        tables of every realisation are written there (see
+        export_positions), with names starting with rep000, rep001, ...,
+        and so are the images (see stack_images). The directory used is
+        kept in replicates_directory (None if nothing was written).
+
         Parameters
         ----------
         :param n_replicates : int
@@ -1034,9 +1046,18 @@ class ExperimentParametrisation:
         :param modality : str, optional
             Modality to image, or "All" (default) for every selected modality.
         :param export_directory : str, optional
-            If given, the emitter and localisation tables of every
-            realisation are written there (see export_positions), with
-            names starting with rep000, rep001, ...
+            Parent directory for the outputs (see above). None (default)
+            writes nothing.
+        :param name : str, optional
+            Name used for the image files and the replicates directory.
+            Default: experiment_id.
+        :param stack_images : bool, optional
+            If True (default), write one TIFF per modality and channel with
+            the realisations one after the other
+            (<name>_<modality>_<channel>.tiff); if the realisations differ in
+            image size, one file per realisation is written instead. If
+            False, always write one file per realisation
+            (<name>_<modality>_<channel>_rep000.tiff, ...).
 
         Returns
         -------
@@ -1047,6 +1068,11 @@ class ExperimentParametrisation:
             Imager.get_positions) and "field_emitters" (emitter coordinates
             of the virtual sample per fluorophore).
         """
+        if name is None:
+            name = self.experiment_id
+        if export_directory is not None:
+            export_directory = self._replicates_directory(export_directory, name)
+        self.replicates_directory = export_directory
         results = []
         for replicate in range(int(n_replicates)):
             self.build(modules=["coordinate_field"], use_locals=True)
@@ -1067,7 +1093,76 @@ class ExperimentParametrisation:
                 self.export_positions(
                     export_directory, name=f"rep{replicate:03d}"
                 )
+        if export_directory is not None and results:
+            self._save_replicate_images(
+                results, export_directory, name, stack_images=stack_images
+            )
         return results
+
+    def _replicates_directory(self, parent_directory: str, name: str):
+        """
+        Create a new directory for the outputs of run_replicates.
+
+        The directory is <parent_directory>/<name>_replicates, with a counter
+        (_1, _2, ...) if it exists, so earlier results are kept.
+
+        Returns
+        -------
+        str
+            Path of the directory created.
+        """
+        base = os.path.join(parent_directory, f"{name}_replicates")
+        out_dir = base
+        count = 1
+        while os.path.exists(out_dir):
+            out_dir = f"{base}_{count}"
+            count += 1
+        os.makedirs(out_dir)
+        return out_dir
+
+    def _save_replicate_images(
+        self, results, output_directory: str, name: str, stack_images: bool = True
+    ):
+        """
+        Write the images of run_replicates results as TIFF files.
+
+        Parameters
+        ----------
+        :param results : list of dict
+            Output of run_replicates.
+        :param output_directory : str
+            Directory to write to.
+        :param name : str
+            Text the file names start with.
+        :param stack_images : bool, optional
+            If True (default), one stack per modality and channel with the
+            realisations one after the other, as in SweepGenerator.save_images;
+            one file per realisation if they differ in image size. If False,
+            always one file per realisation.
+
+        Returns
+        -------
+        list of str
+            Paths of the files written.
+        """
+        written = []
+        for modality, channels in results[0]["images"].items():
+            for channel in channels:
+                replicates = [
+                    np.asarray(r["images"][modality][channel]) for r in results
+                ]
+                base = f"{name}_{modality}_{channel}"
+                shapes = {np.shape(replicate)[1:] for replicate in replicates}
+                if stack_images and len(shapes) == 1:
+                    path = os.path.join(output_directory, base + ".tiff")
+                    tif.imwrite(path, np.concatenate(replicates))
+                    written.append(path)
+                else:
+                    for i, replicate in enumerate(replicates):
+                        path = os.path.join(output_directory, f"{base}_rep{i:03d}.tiff")
+                        tif.imwrite(path, replicate)
+                        written.append(path)
+        return written
 
     def export_positions(self, output_directory: str = None, modality: str = None, name: str = ""):
         """
@@ -2352,7 +2447,14 @@ def build_virtual_microscope(
     return experiment.imager, experiment
 
 
-def run_replicates(n_replicates: int = 10, modality: str = "All", export_directory: str = None, **kwargs):
+def run_replicates(
+    n_replicates: int = 10,
+    modality: str = "All",
+    export_directory: str = None,
+    name: str = None,
+    stack_images: bool = True,
+    **kwargs,
+):
     """
     Simulate independent realisations of one configuration.
 
@@ -2367,8 +2469,16 @@ def run_replicates(n_replicates: int = 10, modality: str = "All", export_directo
     :param modality : str, optional
         Modality to image, or "All" (default).
     :param export_directory : str, optional
-        Directory to write the emitter and localisation tables of every
-        realisation.
+        Parent directory for the outputs: the parameters, emitter and
+        localisation tables and images of every realisation are written to
+        a new directory <export_directory>/<name>_replicates. None (default)
+        writes nothing.
+    :param name : str, optional
+        Name used for the image files and the replicates directory.
+        Default: the experiment_id.
+    :param stack_images : bool, optional
+        If True (default), one TIFF stack per modality and channel; if False,
+        one file per realisation.
     :param **kwargs
         Passed to image_vsample.
 
@@ -2383,7 +2493,11 @@ def run_replicates(n_replicates: int = 10, modality: str = "All", export_directo
     kwargs["run_simulation"] = False
     _, _, experiment = image_vsample(**kwargs)
     results = experiment.run_replicates(
-        n_replicates, modality=modality, export_directory=export_directory
+        n_replicates,
+        modality=modality,
+        export_directory=export_directory,
+        name=name,
+        stack_images=stack_images,
     )
     return results, experiment
 
