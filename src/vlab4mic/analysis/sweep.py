@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import itertools
 import copy
-from tqdm import tqdm
+from tqdm.auto import tqdm
 from IPython.utils import io
 
 
