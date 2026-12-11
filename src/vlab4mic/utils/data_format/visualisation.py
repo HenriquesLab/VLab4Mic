@@ -4,6 +4,12 @@ import numpy as np
 def format_coordinates(
     coords, plotsize=1, plotalpha=1, plotmarker="o", plotcolour="k", name="", **kwargs
 ):
+    """
+    Pack coordinates and their plot style into a dictionary.
+
+    name is stored as "label_name"; extra keyword arguments are added as
+    entries.
+    """
     formatted = {
         "coordinates": coords,
         "plotsize": plotsize,
@@ -18,6 +24,12 @@ def format_coordinates(
 
 
 def set_colorplot(plotting_params):
+    """
+    Pick a plot colour not yet used by the entries of plotting_params.
+
+    Returns "#984ea3" unless it is taken, otherwise a random unused colour
+    from a colour-blind friendly palette.
+    """
     # this function takes the dictionary that is stored in self.label_targets
     if len(plotting_params) == 0:
         defaultcolour = "#984ea3"

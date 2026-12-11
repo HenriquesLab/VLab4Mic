@@ -69,7 +69,14 @@ class Field:
         self.random_orientations = False
         self.random_rotations = False
         self.sample_initial_orientation = None
+        self.orientation_tilt_max = None
+        self.position_jitter_nm = None
         self.rotation_angles = None
+        # random number generator for positions, orientations, rotations
+        # and axial offsets. Seeded once per field (see set_random_seed) so
+        # that every draw in a field comes from one reproducible stream.
+        self.random_seed = None
+        self.rng = np.random.default_rng()
         # print(f'Working scale of the Field of View is {self.scale} meters')
 
     # methods to initialise field parameteres
@@ -120,24 +127,77 @@ class Field:
         # set molecules params
         self.set_molecules_params(**molecules)
 
+    def set_random_seed(self, random_seed=None):
+        """
+        Seed the random number generator of the field.
+
+        All random draws of the field (positions, axial offsets,
+        orientations and rotations) come from this generator, so a field
+        built with a given seed is reproducible, and draws for different
+        purposes are not correlated.
+
+        Parameters
+        ----------
+        random_seed : int, optional
+            Seed. If None, the generator is seeded from fresh entropy.
+
+        Returns
+        -------
+        None
+        """
+        self.random_seed = random_seed
+        self.rng = np.random.default_rng(seed=random_seed)
+
+    def _rng_for(self, random_seed=None):
+        # Methods accept random_seed for backwards compatibility. A seed
+        # different from the current one reseeds the field generator; the
+        # same seed keeps the stream going instead of restarting it.
+        """Field generator, reseeded only if a different seed is given."""
+        if random_seed is not None and random_seed != self.random_seed:
+            self.set_random_seed(random_seed)
+        return self.rng
+
     def create_minimal_field(
         self, nmolecules=1, random_placing=False, random_orientations=False, random_rotations=False, random_seed=None, **kwargs
     ):
         """
         Create a minimal field with a specified number of molecules and placement options.
 
+        Positions are set here; orientations, rotations and labelling are
+        applied when molecules are created (create_molecules_from_InstanceObject).
+
         Parameters
         ----------
         nmolecules : int, optional
-            Number of molecules to place in the field. Default is 1.
+            Number of molecules to place in the field. Default is 1. More
+            than 1 always uses random placing.
         random_placing : bool, optional
             If True, place molecules randomly. Default is False.
         random_orientations : bool, optional
-            If True, assign random orientations to molecules. Default is False.
+            If True, assign random orientations to molecules (see
+            generate_random_orientations). Default is False.
+        random_rotations : bool, optional
+            If True, assign random rotations about the molecule axis (see
+            initialise_random_rotations). Default is False.
+        random_seed : int, optional
+            Seed for the field generator (see set_random_seed).
         **kwargs
-            Additional parameters for field creation.
+            Optional: relative_positions (overrides nmolecules and random
+            placing), minimal_distance, sample_dimensions,
+            position_jitter_nm (see jitter_positions),
+            sample_inital_orientation (axis of every molecule, or the base
+            axis for orientation_tilt_max), orientation_tilt_max (degrees;
+            see generate_random_orientations), xy_orientations,
+            xz_orientations, yz_orientations, orientation_per_particle,
+            rotation_angles, rotation_per_particle and axial_offset (list of
+            z positions to draw from).
         """
         fluo_name = "AF647"
+        if random_seed is not None:
+            self.set_random_seed(random_seed)
+        # random offset of every particle, applied whenever absolute
+        # positions are computed (see _gen_abs_from_rel_positions)
+        self.position_jitter_nm = kwargs.get("position_jitter_nm")
         self.calculate_absolute_reference()
         if "minimal_distance" in kwargs.keys():
             self.molecules_params["minimal_distance"] = kwargs["minimal_distance"]
@@ -179,11 +239,14 @@ class Field:
             point = self.get_molecule_param("absolute_positions")
             self.fluorophre_emitters = {fluo_name: point.reshape(1, 3)}
         self._set_fluo_plotting_params(fluo_name)
-        # Orientation of each particle 
+        # Orientation of each particle
+        # a set orientation applies with or without randomisation
+        if kwargs.get("sample_inital_orientation") is not None:
+            self.sample_initial_orientation = kwargs["sample_inital_orientation"]
+        if kwargs.get("orientation_tilt_max") is not None:
+            self.orientation_tilt_max = kwargs["orientation_tilt_max"]
         if random_orientations:
             self.random_orientations = True
-            if "sample_inital_orientation" in kwargs.keys():
-                self.sample_initial_orientation = kwargs["sample_inital_orientation"]
             if "xy_orientations" in kwargs.keys():
                 self.xy_orientations = kwargs["xy_orientations"]
             if "xz_orientations" in kwargs.keys():
@@ -268,6 +331,10 @@ class Field:
         """
         Set a molecule parameter.
 
+        "orientation_per_particle" and "rotation_per_particle" are stored as
+        "orientations" and "rotations" if their length equals the number of
+        molecules.
+
         Parameters
         ----------
         parameter : str
@@ -312,8 +379,10 @@ class Field:
             Whether to use random orientations.
         random_rotations : bool
             Whether to use random rotations.
+        random_seed : int, optional
+            Seed for the field generator (see set_random_seed).
         **kwargs
-            Additional molecule parameters.
+            Additional molecule parameters, stored as given.
         """
         # self.change_number_of_molecules(nMolecules)
         self.set_molecule_param("nMolecules", nMolecules)
@@ -341,6 +410,15 @@ class Field:
     def generate_random_positions(self, random_seed=None):
         """
         Generate random positions for molecules within the field, optionally enforcing a minimal distance.
+
+        Relative positions are drawn uniformly in [0, 1) along each axis.
+        Without a minimal distance, absolute positions are computed too
+        (see _gen_abs_from_rel_positions).
+
+        Parameters
+        ----------
+        random_seed : int, optional
+            Seed for the field generator (see set_random_seed).
         """
         npositions = self.get_molecule_param("nMolecules")
         print(f"nmolecules: {npositions}")
@@ -350,10 +428,10 @@ class Field:
             print(
                 f"distributing with minimal distance: {self.molecules_params['minimal_distance']}"
             )
-            self._random_pos_minimal_dist(npositions)
+            self._random_pos_minimal_dist(npositions, random_seed=random_seed)
         else:
             print("Generating unconstrained random positions")
-            rng_pos = np.random.default_rng(seed=random_seed)
+            rng_pos = self._rng_for(random_seed)
             xrel = rng_pos.uniform(size=npositions)
             yrel = rng_pos.uniform(size=npositions)
             zrel = rng_pos.uniform(size=npositions)
@@ -361,8 +439,61 @@ class Field:
             self.molecules_params["relative_positions"] = rand
             self._gen_abs_from_rel_positions()
 
+    def jitter_positions(self, position_jitter_nm, random_seed=None):
+        """
+        Move every particle by a random offset.
+
+        Each particle is translated rigidly by an offset drawn uniformly
+        within plus or minus position_jitter_nm along each axis, so that
+        particles do not all sit at the same position relative to the
+        detector pixels. Only the absolute positions change: the relative
+        positions, from which absolute positions are recomputed for every
+        new field, are kept, so offsets do not accumulate.
+
+        Parameters
+        ----------
+        position_jitter_nm : float or sequence of 3 floats
+            Maximum offset in nm. A single value applies to x and y only
+            (z unchanged); three values give the maximum offset along x, y
+            and z.
+        random_seed : int, optional
+            Seed for the field generator. If None, the field generator is
+            used as seeded (see set_random_seed).
+
+        Returns
+        -------
+        None
+        """
+        amplitude = np.atleast_1d(np.asarray(position_jitter_nm, dtype=float))
+        if amplitude.size == 1:
+            amplitude = np.array([amplitude[0], amplitude[0], 0.0])
+        elif amplitude.size != 3:
+            raise ValueError("position_jitter_nm is one value (x and y) or three values (x, y, z)")
+        # absolute positions are in units of the field scale
+        amplitude = amplitude * 1e-9 / self.scale
+        rng = self._rng_for(random_seed)
+        positions = np.array(self.get_molecule_param("absolute_positions"), dtype=float).reshape(-1, 3)
+        positions = positions + rng.uniform(-1, 1, positions.shape) * amplitude
+        self.molecules_params["absolute_positions"] = positions
+
     def randomise_axial_position(self, random_seed=None):
-        rng = np.random.default_rng(seed=random_seed)
+        """
+        Assign each molecule an axial position drawn from axial_offset.
+
+        The z of each absolute position is replaced by a value drawn with
+        replacement from the axial_offset list, plus z_offset.
+
+        Parameters
+        ----------
+        random_seed : int, optional
+            Seed for the field generator. If None, the field generator is
+            used as seeded (see set_random_seed).
+
+        Returns
+        -------
+        None
+        """
+        rng = self._rng_for(random_seed)
         nmolecules = self.get_molecule_param("nMolecules")
         axial_offsets = rng.choice(self.axial_offset, nmolecules, replace=True)
         for i, zpos in enumerate(axial_offsets):
@@ -372,12 +503,57 @@ class Field:
     def generate_random_orientations(self, random_seed=None):
         """
         Generate random orientations for all molecules in the field.
+
+        If orientation_tilt_max is set, each molecule axis is drawn
+        uniformly over the spherical cap within orientation_tilt_max degrees
+        of sample_initial_orientation (default [0, 0, 1]), e.g. structures
+        lying on the coverslip with a random tilt.
+        Otherwise, if none of xy_orientations, xz_orientations and
+        yz_orientations is set, each molecule gets an axis drawn uniformly on the sphere
+        (stored in the "orientations" molecule parameter). Otherwise, each
+        molecule draws one angle, in degrees, from each of the lists that
+        are set (0 for the others), and the (xy, xz, yz) angles are stored
+        in the "orientations_planewise" molecule parameter, to be applied by
+        reorient_molecules.
+
+        Parameters
+        ----------
+        random_seed : int, optional
+            Seed for the field generator (see set_random_seed). Default is
+            None (use the field generator as seeded).
+
+        Returns
+        -------
+        None
         """
         # give new orientation
         norientations = self.get_molecule_param("nMolecules")
         orientations = []
         unconstrained = True
-        rng = np.random.default_rng(seed=random_seed)
+        rng = self._rng_for(random_seed)
+        if self.orientation_tilt_max is not None:
+            # set orientation with a random tilt: axes uniform over the
+            # spherical cap within orientation_tilt_max of the base axis
+            base = self.sample_initial_orientation
+            if base is None:
+                base = [0, 0, 1]
+            base = np.asarray(base, dtype=float)
+            base = base / np.linalg.norm(base)
+            cos_max = np.cos(np.radians(self.orientation_tilt_max))
+            helper = np.array([1.0, 0, 0]) if abs(base[0]) < 0.9 else np.array([0, 1.0, 0])
+            u = np.cross(base, helper)
+            u = u / np.linalg.norm(u)
+            v = np.cross(base, u)
+            for i in range(norientations):
+                cos_t = rng.uniform(cos_max, 1)
+                sin_t = np.sqrt(1 - cos_t**2)
+                phi = rng.uniform(0, 2 * np.pi)
+                orientations.append(
+                    cos_t * base + sin_t * (np.cos(phi) * u + np.sin(phi) * v)
+                )
+            self.set_molecule_param("orientations", orientations)
+            self.set_molecule_param("orientations_planewise", None)
+            return
         xy_orientation_changes = np.zeros((norientations,))
         if self.xy_orientations is not None:
             xy_orientation_changes =  rng.choice(self.xy_orientations, norientations, replace=True)
@@ -396,7 +572,7 @@ class Field:
             print("generating unconstrained randomised axis")
             # unconstrained randomisation
             for i in range(norientations):
-                orientations.append(np.array(sampl.sample_spherical_normalised(1, ndim=3)))
+                orientations.append(np.array(sampl.sample_spherical_normalised(1, ndim=3, rng=rng)))
             self.set_molecule_param("orientations", orientations)
         else:
             orientations_planewise = []
@@ -408,9 +584,19 @@ class Field:
     def initialise_random_rotations(self, rotation_angles: list = None, random_seed=None):
         """
         Generate random rotations around central axis for all molecules in the field.
+
+        Angles, in degrees, are drawn from the rotation_angles attribute
+        or, if it is None, as integers in [0, 360).
+
+        Parameters
+        ----------
+        rotation_angles : list, optional
+            Not used; set the rotation_angles attribute instead.
+        random_seed : int, optional
+            Seed for the field generator (see set_random_seed).
         """
         nrotations = self.get_molecule_param("nMolecules")
-        rng = np.random.default_rng(seed=random_seed)
+        rng = self._rng_for(random_seed)
         if self.rotation_angles is None:
             print("random unconstrained rotations")
             rotations = rng.integers(360, size=nrotations) 
@@ -446,6 +632,20 @@ class Field:
 
     def _random_pos_minimal_dist(self, n, random_seed=None):
         # convert minimal distance in relative units
+        """
+        Draw n positions uniformly in the field, at least minimal_distance apart.
+
+        Positions are drawn one by one from the field generator and rejected
+        if closer than the minimal distance to a position already accepted
+        (at most 10000 draws), then stored as relative positions.
+
+        Parameters
+        ----------
+        n : int
+            Number of positions.
+        random_seed : int, optional
+            Seed for the field generator (see set_random_seed).
+        """
         selected_positions = []
         selected_relative = []
         minimal_distance = self.get_molecule_param("minimal_distance")
@@ -455,7 +655,7 @@ class Field:
         maxabs_posz = dimension_sizes[2]
         # print(f"Max values: {maxabs_posx},{maxabs_posy}, {maxabs_posz}")
         # sample the first point
-        rng_pos = np.random.default_rng(seed=random_seed)
+        rng_pos = self._rng_for(random_seed)
         x = rng_pos.uniform(0, maxabs_posx, size=1)
         y = rng_pos.uniform(0, maxabs_posy, size=1)
         z = rng_pos.uniform(0, maxabs_posz, size=1)
@@ -500,6 +700,8 @@ class Field:
         for pos in self.molecules_params["relative_positions"]:
             abs_pos.append(self._calculate_absolute_position(pos))
         self.set_molecule_param("absolute_positions", np.array(abs_pos))
+        if self.position_jitter_nm is not None:
+            self.jitter_positions(self.position_jitter_nm)
         if self.axial_offset is not None:
             self.randomise_axial_position()
 
@@ -538,10 +740,19 @@ class Field:
         """
         Create molecules in the field from a prototype instance.
 
+        The prototype is copied and converted to the field scale. The
+        minimal distance between molecules is raised to at least the
+        particle radial hindrance, positions are (re)generated, and fewer
+        molecules are created if fewer positions fit. Each molecule is then
+        given its orientation and rotation and relabelled independently, so
+        every particle is a different labelling realisation.
+
         Parameters
         ----------
         InstancePrototype : LabeledInstance
-            Prototype instance to copy for each molecule.
+            Prototype instance to copy for each molecule (not modified).
+        random_seed : int, optional
+            Seed for the field generator (see set_random_seed).
         """
         reps = self.get_molecule_param("nMolecules")
         particle_copy = copy.deepcopy(InstancePrototype)
@@ -571,7 +782,7 @@ class Field:
         self.molecules = molecules
         if self.sample_initial_orientation is not None:
             self.generate_global_orientation(self.sample_initial_orientation)
-        if self.random_orientations:
+        if self.random_orientations or self.orientation_tilt_max is not None:
             self.generate_random_orientations(random_seed=random_seed)
         if self.random_rotations:
             self.initialise_random_rotations(random_seed=random_seed)
@@ -615,7 +826,7 @@ class Field:
 
     def relabel_molecules(self):
         """
-        Regenerate and rescale all molecules in the field.
+        Draw a new labelling realisation for every molecule in the field.
         """
         if self.molecules:
             for mol in self.molecules:
@@ -638,6 +849,9 @@ class Field:
     def reorient_molecules(self):
         """
         Reorient each molecule in the field according to its assigned orientation.
+
+        Uses the "orientations" axes if set, otherwise the (xy, xz, yz)
+        angles of "orientations_planewise"; does nothing if neither is set.
         """
         if self.get_molecule_param("orientations") is not None:
             for mol, ori in zip(
@@ -654,7 +868,7 @@ class Field:
     
     def rotate_molecules(self):
         """
-        Rotate each molecule in the field according to its assigned angle of rotation.
+        Rotate each molecule about its axis by its assigned angle (degrees).
         """
         if self.get_molecule_param("rotations") is not None:
             for mol, angle_degree in zip(
@@ -683,6 +897,11 @@ class Field:
             If True, relocate molecules to their absolute positions. Default is True.
         reorient : bool, optional
             If True, reorient molecules. Default is True.
+        rotate : bool, optional
+            If True, rotate molecules about their axis. Default is True.
+
+        Without molecules, the molecule positions are used as emitters of a
+        default "AF647" fluorophore.
         """
         if self.molecules:
             # verify absolute positions exist
@@ -710,7 +929,8 @@ class Field:
 
     def _construct_channels_by_fluorophores(self):
         """
-        Group all emitter positions by fluorophore species.
+        Group all emitter positions by fluorophore species (stored in
+        fluorophre_emitters).
         """
         nmolecules = self.get_molecule_param("nMolecules")
         if nmolecules == 0:
@@ -779,7 +999,7 @@ class Field:
         **kwargs,
     ):
         """
-        Visualize the field and emitters in 3D.
+        Visualise the field and emitters in 3D.
 
         Parameters
         ----------
@@ -788,14 +1008,28 @@ class Field:
         view_init : list of int, optional
             Initial view angles [elev, azim, roll]. Default is [30, 0, 0].
         initial_pos : bool, optional
-            If True, show initial positions. Default is True.
+            If True, show the molecule positions. Default is True.
         return_fig : bool, optional
             If True, return the matplotlib figure. Default is False.
+        axesoff : bool, optional
+            If True, hide axes. Default is False.
+        axis_object : matplotlib 3D axis, optional
+            Axis to plot on; if given, it is returned.
+        zoom_in : float, optional
+            Fraction of the field size to remove from the plotted plane,
+            used only between 0.2 and 1.
+        emitters_plotsize : float, optional
+            Marker size of the emitters.
+        initial_pos_plotsize : float, optional
+            Marker size of the molecule positions. Default is 1.
+        **kwargs
+            Passed to plot_surface for the field plane.
 
         Returns
         -------
-        matplotlib.figure.Figure or None
-            The figure if return_fig is True, otherwise None.
+        matplotlib 3D axis, matplotlib.figure.Figure or None
+            The axis if axis_object is given, else the figure if return_fig
+            is True, otherwise None.
         """
         dimension_sizes = copy.copy(self.get_field_param("dimension_sizes"))
         if zoom_in and zoom_in > 0.2 and zoom_in < 1:
@@ -876,6 +1110,10 @@ class Field:
         """
         Expand the field isotropically by a given factor.
 
+        Emitter coordinates are multiplied by factor about the point at
+        relative position fov_relative_ref_pt_xy (default [0.5, 0.5, 0.01]);
+        the scale is not changed.
+
         Parameters
         ----------
         factor : float
@@ -919,7 +1157,9 @@ class Field:
         Returns
         -------
         dict
-            Dictionary containing field emitters, scale, sizes, plotting parameters, and reference point.
+            Dictionary containing field emitters, scale, sizes, plotting
+            parameters, reference point, particle positions and particle
+            size (the minimal distance between molecules).
         """
         if self.fluorophre_emitters is None:
             self.construct_static_field()
@@ -960,10 +1200,15 @@ def create_min_field(
         If True, place particles randomly. Default is False.
     random_orientations : bool, optional
         If True, assign random orientations to particles. Default is False.
+    random_rotations : bool, optional
+        If True, assign random rotations about the particle axis. Default
+        is False.
     prints : bool, optional
         If True, print debug information. Default is False.
+    random_seed : int, optional
+        Seed for the field generator.
     **kwargs
-        Additional parameters for field creation.
+        Passed to Field.create_minimal_field.
 
     Returns
     -------
@@ -999,17 +1244,25 @@ def gen_positions_from_image(
         Input image.
     mode : str, optional
         Mode for position extraction ("mask" or "localmaxima"). Default is "mask".
-    pixelsize : float, optional
-        Size of a pixel.
+    pixelsize : float
+        Size of a pixel (required).
+    min_distance : float, optional
+        Minimum distance between positions, in the units of pixelsize.
+        Default is None (1 pixel).
+    elevation_img : numpy.ndarray, optional
+        Image giving the relative z at each pixel. Default is None (z = 0).
+    normalise_elevation : bool, optional
+        Divide elevation_img by its maximum first. Default is True.
     **kwargs
-        Additional parameters for position extraction.
+        npositions (mask mode, default 1); background, sigma and threshold
+        (localmaxima mode); others are passed to local_maxima_positions.
 
     Returns
     -------
     xyz_relative : list
         List of relative positions.
     image_physical_size : numpy.ndarray
-        Physical size of the image.
+        Physical size of the image along its first two axes.
     """
     if min_distance is None:
         min_distance = 1

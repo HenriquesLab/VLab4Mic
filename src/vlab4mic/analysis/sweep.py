@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import itertools
 import copy
-from tqdm import tqdm
+from tqdm.auto import tqdm
 from IPython.utils import io
 
 
@@ -20,38 +20,58 @@ def sweep_vasmples(
     virtual_samples=None,
     repetitions=1,
     use_experiment_structure=False,
+    structure_is_path=False,
+    structure_normal_params=None,
     **kwargs,
 ):
     """
     Generate virtual samples for all combinations of structures, probes, probe parameters, structural_integrity, and virtual sample parameters.
+
+    The particle positions of the first virtual sample (or those already in
+    the experiment) are reused for every later sample, unless
+    particle_positions is swept.
 
     Parameters
     ----------
     experiment : ExperimentParametrisation, optional
         Experiment object to use. If None, a new one is created.
     structures : list, optional
-        List of structure IDs.
+        List of structure IDs, or of paths to structure files if
+        structure_is_path is True. Default ["1XI5"].
     probes : list, optional
-        List of probe names.
+        List of probe names. Default ["NHS_ester"].
     probe_parameters : dict, optional
-        Dictionary of probe parameter sets.
+        {index: probe parameters} (see create_param_combinations). The
+        fluorophore is set to AF647. Default: the probe template values.
     particle_structural_integrity : dict, optional
-        Dictionary of structural integrity parameter sets.
+        {index: structural integrity parameters}. Default: none.
     virtual_samples : dict, optional
-        Dictionary of virtual sample parameter sets.
+        {index: virtual sample parameters}. Default:
+        {0: {"random_orientations": False}}.
     repetitions : int, optional
-        Number of repetitions for each combination.
+        Number of virtual samples for each combination. Default 1.
+    use_experiment_structure : bool, optional
+        Use the structure already selected in the experiment.
+    structure_is_path : bool, optional
+        If True, structures are paths to structure files. Default False.
+    structure_normal_params : dict, optional
+        Arguments of ExperimentParametrisation.set_structure_normal_params,
+        applied to every structure after it is built (e.g. mode
+        "local_plane" for flat surfaces). Default: the structure default.
     **kwargs
-        Additional keyword arguments.
+        Not used.
 
     Returns
     -------
     experiment : ExperimentParametrisation
         The experiment object used.
     vsample_outputs : dict
-        Dictionary of generated virtual samples.
+        {combination ID: list of exported virtual samples, one per
+        repetition}. The ID is "<probe>_<probe parameters>_<structural
+        integrity>_<virtual sample>" (indices).
     vsample_params : dict
-        Dictionary of parameter combinations for each sample.
+        {combination ID: [structure, probe, probe parameters, structural
+        integrity parameters, virtual sample parameters]}.
     """
     # empty lists, but fill up with default
     pck_dir = os.path.dirname(os.path.abspath(vlab4mic.__file__))
@@ -101,14 +121,22 @@ def sweep_vasmples(
 
     for struct in structures:
         if use_experiment_structure:
+            print("use_experiment_structure == True")
             experiment.build(
                 modules=[
                     "structure",
                 ]
             )
+        elif structure_is_path:
+            print("structure_is_path == True")
+            experiment.select_structure(
+                structure_path=struct,
+            )
         else:
             experiment.structure_id = struct
             experiment._build_structure()
+        if structure_normal_params is not None:
+            experiment.set_structure_normal_params(**structure_normal_params)
         # for rep in range(repetitions):
         probe_n = 0
         for probe in probes:
@@ -175,10 +203,13 @@ def sweep_vasmples(
                                 and relative_positions is not None
                             ):  # keep the same positions
                                 experiment.clear_virtual_sample()
+                                # positions swept explicitly take precedence
+                                vsample_kwargs = dict(vsample_pars)
+                                vsample_kwargs.setdefault(
+                                    "particle_positions", relative_positions
+                                )
                                 experiment.set_virtualsample_params(
-                                    update_mode=True,
-                                    particle_positions=relative_positions,
-                                    **vsample_pars,
+                                    update_mode=True, **vsample_kwargs
                                 )
                                 experiment.build(
                                     modules=["coordinate_field"],
@@ -243,27 +274,35 @@ def sweep_modalities_updatemod(
     ----------
     experiment : ExperimentParametrisation, optional
         Experiment object to use. If None, a new one is created.
-    vsample_outputs : dict, optional
-        Dictionary of virtual sample outputs.
-    vsampl_pars : dict, optional
-        Dictionary of virtual sample parameters.
-    modalities : list, optional
-        List of modality names.
+    vsample_outputs : dict
+        Virtual samples, as returned by sweep_vasmples.
+    vsampl_pars : dict
+        Virtual sample parameters, as returned by sweep_vasmples.
+    modalities : list or str, optional
+        List of modality names, or "all" (Widefield, Confocal, SMLM, STED).
+        Default: STED.
     modality_params : dict, optional
-        Dictionary of modality parameter sets.
+        {index: modality parameters} (see create_param_combinations).
     modality_acq_prams : dict, optional
-        Dictionary of modality acquisition parameter sets.
+        {index: acquisition parameters}. Default: channel "ch0".
 
     Returns
     -------
     experiment : ExperimentParametrisation
         The experiment object used.
     mod_outputs : dict
-        Dictionary of simulated image outputs.
+        {combination ID: list of image stacks (frames, x, y), one per
+        virtual sample}. The ID extends the virtual sample ID with
+        "_<modality>_<modality parameters>_<acquisition>" (indices).
     mod_params : dict
-        Dictionary of parameter combinations for each modality.
+        {combination ID: virtual sample parameters + [modality name,
+        modality parameters (with "pixelsize" in nm), acquisition
+        parameters]}.
     pixelsizes : dict
-        Dictionary of pixel sizes for each modality.
+        Detector pixel size of each modality.
+    mod_outputs_masks : dict
+        {combination ID: list of boolean masks of the virtual sample, per
+        modality}.
     """
     default_mod = "Confocal"
     default_aqc = dict(nframes=2, exp_time=0.005)
@@ -337,14 +376,13 @@ def sweep_modalities_updatemod(
                             acq_pars,
                         ) in modality_acq_prams.items():
                             if acq_pars is not None:
-                                # expects to have 'channels' key with one channel at least
+                                # keep the swept acquisition parameters
+                                # (e.g. exp_time) and add the default
+                                # channel if none is given
+                                acq_pars = dict(acq_pars)
                                 if "channels" not in acq_pars.keys():
-                                    channel = "ch0"
-                                    acq_pars = {
-                                        "channels": [
-                                            channel,
-                                        ]
-                                    }
+                                    acq_pars["channels"] = ["ch0"]
+                                channel = acq_pars["channels"][0]
                                 experiment.set_modality_acq(
                                     modality_name=modality_name, **acq_pars
                                 )
@@ -422,20 +460,26 @@ def generate_global_reference_sample(
     experiment : ExperimentParametrisation, optional
         Experiment object to use. If None, a new one is created.
     structure : str, optional
-        Structure ID.
+        Structure ID, or path to a structure file if structure_is_path.
     probe : str, optional
-        Probe name.
+        Probe name. Default "NHS_ester".
     probe_parameters : dict, optional
-        Probe parameters.
+        Probe parameters. Default: the NHS_ester template. The fluorophore
+        is set to AF647 (in this dictionary).
     virtual_sample : dict, optional
-        Virtual sample parameters.
+        Only recorded in the returned parameters.
+    structure_is_path : bool, optional
+        If True, structure is a path to a structure file. Default False.
+    **kwargs
+        Passed to both ExperimentParametrisation.add_probe and
+        set_virtualsample_params.
 
     Returns
     -------
     reference_vsample : dict
         The generated reference virtual sample.
-    refernece_parameters : list
-        List of parameters used for the reference.
+    reference_parameters : list
+        [structure, probe, probe parameters, virtual_sample].
     """
     # empty lists, but fill up with default
     pck_dir = os.path.dirname(os.path.abspath(vlab4mic.__file__))
@@ -496,16 +540,21 @@ def generate_global_reference_modality(
     reference_vsample_params : dict, optional
         Parameters for the reference virtual sample.
     modality : str, optional
-        Modality name.
+        Modality name. Default "Reference".
     modality_acquisition : dict, optional
         Acquisition parameters for the modality.
+    mod_threshold : optional
+        Not used.
 
     Returns
     -------
     reference_output : numpy.ndarray
-        The simulated reference image.
+        The simulated reference image (channel "ch0").
     reference_parameters : dict
-        Parameters used for the reference image.
+        "Vector": [reference_vsample_params, modality,
+        modality_acquisition]; "ref_pixelsize": pixel size of the image.
+    reference_output_mask : numpy.ndarray
+        Mask of the virtual sample for the "Reference" modality.
     """
     if experiment is None:
         experiment = ExperimentParametrisation()
@@ -570,34 +619,50 @@ def analyse_sweep_single_reference(
     """
     Analyse a sweep of images against a single reference image using specified metrics.
 
+    Each metric is called, for the first frame of every simulated image,
+    with the keyword arguments reference_image,
+    reference_image_pixelsize_nm, reference_image_mask, simulated_image,
+    simulated_image_pixelsize_nm and simulated_image_mask.
+
     Parameters
     ----------
     img_outputs : dict
-        Dictionary of simulated image outputs.
+        Simulated images, as returned by sweep_modalities_updatemod.
+    img_outputs_masks : dict
+        Masks of the simulated images, as returned by
+        sweep_modalities_updatemod.
     img_params : dict
-        Dictionary of image parameters.
-    reference_image : numpy.ndarray
+        Parameters of each combination, as returned by
+        sweep_modalities_updatemod.
+    reference_image : numpy.ndarray or None
         Reference image.
-    reference_params : dict
-        Parameters for the reference image.
+    reference_image_mask : numpy.ndarray or None
+        Mask of the reference image.
+    reference_params : dict or None
+        Parameters of the reference image (its "ref_pixelsize" is used).
     zoom_in : float, optional
-        Zoom factor for analysis. Defaults to 0.
-    metrics_list : list of str, optional
-        List of metric names to compute. Defaults to ["ssim"].
+        Not used. Defaults to 0.
+    metrics : dict
+        {metric name: function}.
     **kwargs
-        Additional keyword arguments.
+        Not used.
 
     Returns
     -------
     measurement_vectors : list
-        List of measurement results for each image.
+        One list per image: [combination ID, replica number, metric
+        values...].
     inputs : dict
-        Dictionary of input images and used references.
-    metrics_list : list
-        List of metric names used.
+        {combination ID: {}} (images are not stored).
+    metrics_names_list : list
+        Empty list (metric names are the keys of metrics).
     """
     measurement_vectors = []
-    # ref_pixelsize = analysis_case_params["ref_pixelsize"]
+    # no reference parameters when analysing without a reference image
+    if reference_params is None:
+        ref_pixelsize = None
+    else:
+        ref_pixelsize = reference_params["ref_pixelsize"]
     inputs = dict()
     for params_id in img_params.keys():
         inputs[params_id] = dict()
@@ -617,9 +682,7 @@ def analyse_sweep_single_reference(
                 similarity_vector.append(
                     metric(
                         reference_image=reference_image,
-                        reference_image_pixelsize_nm=reference_params[
-                            "ref_pixelsize"
-                        ],
+                        reference_image_pixelsize_nm=ref_pixelsize,
                         reference_image_mask=reference_image_mask,
                         simulated_image=im1,
                         simulated_image_pixelsize_nm=modality_pixelsize,
@@ -677,15 +740,18 @@ def measurements_dataframe(
         Dictionary of modality parameter sets.
     mod_acq : dict, optional
         Dictionary of modality acquisition parameter sets.
-    metric_names : list, optional
-        List of metric names.
+    metric_names : list
+        Metric names, in the order of the values in measurement_vectors.
 
     Returns
     -------
     data_frame : pandas.DataFrame
-        DataFrame with basic combination and replica info.
+        Columns Combination_id, probe_n, probe_param_n,
+        structural_integrity_n, vsample, modality, modality_parameters,
+        modality_acqusition (indices from the combination ID) and Replica.
     df_combined : pandas.DataFrame
-        DataFrame with expanded parameter and metric columns.
+        data_frame with one column per metric, per swept parameter and
+        modality_name.
     """
     measurement_array = np.array(measurement_vectors)
     nrows = len(measurement_array[:, 1])
@@ -811,8 +877,9 @@ def create_param_combinations(**kwargs):
 
     Returns
     -------
-    combinations_dict : dict
-        Dictionary mapping combination index to parameter dictionary.
+    combinations_dict : dict or None
+        Dictionary mapping combination index to parameter dictionary
+        (Cartesian product of the values), or None without parameters.
     """
     if kwargs:
         # Generate all combinations using itertools.product
@@ -837,7 +904,7 @@ def pivot_dataframes_byCategory(
     **kwargs,
 ):
     """
-    Pivot a DataFrame by category and two parameters, summarizing a metric.
+    Pivot a DataFrame by category and two parameters, summarising a metric.
 
     Parameters
     ----------
@@ -850,14 +917,19 @@ def pivot_dataframes_byCategory(
     param2 : str
         Second parameter for pivot columns.
     metric_name : str
-        Name of the metric to summarize.
+        Name of the metric to summarise.
+    pre_filter_dt : bool, optional
+        Keep only the rows matching filter_dictionary first. Default False.
+    filter_dictionary : dict, optional
+        {column: value} used when pre_filter_dt is True.
     **kwargs
-        Additional keyword arguments.
+        Not used.
 
     Returns
     -------
     df_categories : dict
-        Dictionary of pivoted DataFrames for each category.
+        {category: [mean pivot, standard deviation pivot]}, rounded to 4
+        decimals.
     titles : dict
         Dictionary with category, param1, and param2 names.
     """
@@ -911,6 +983,10 @@ def probe_parameters_sweep(
     """
     Generate combinations of probe parameters for a sweep.
 
+    Only list values are used. A list of one value, or of strings or
+    booleans, is used as given; any other list is read as
+    [start, stop, number of values] (numpy.linspace).
+
     Parameters
     ----------
     probe_target_type : list of str, optional
@@ -961,6 +1037,10 @@ def virtual_sample_parameters_sweep(
     """
     Generate combinations of virtual sample parameters for a sweep.
 
+    Only list values are used. A list of one value, or of strings or
+    booleans, is used as given; any other list is read as
+    [start, stop, number of values] (numpy.linspace).
+
     Parameters
     ----------
     virtual_sample_template : str, optional
@@ -1003,6 +1083,10 @@ def structural_integrity_parameters_sweep(
     """
     Generate combinations of structural integrity parameters for a sweep.
 
+    Only list values are used. A list of one value, or of strings or
+    booleans, is used as given; any other list is read as
+    [start, stop, number of values] (numpy.linspace).
+
     Parameters
     ----------
     structural_integrity_small_cluster : float, optional
@@ -1044,6 +1128,10 @@ def modality_parameters_sweep(
     """
     Generate combinations of modality parameters for a sweep.
 
+    Only list values are used. A list of one value, or of strings or
+    booleans, is used as given; any other list is read as
+    [start, stop, number of values] (numpy.linspace).
+
     Parameters
     ----------
     pixelsize_nm : float, optional
@@ -1077,20 +1165,29 @@ def modality_parameters_sweep(
 
 
 def acquisition_parameters_sweep(
-    exp_time: str = None,
-    noise: float = None,
-    nframes: float = None,
-    channels: float = None,
+    exp_time: list = None,
+    noise: list = None,
+    nframes: list = None,
+    channels: list = None,
 ):
     """
     Generate combinations of acquisition parameters for a sweep.
 
+    Only list values are used. A list of one value, or of strings or
+    booleans, is used as given; any other list is read as
+    [start, stop, number of values] (numpy.linspace).
+
     Parameters
     ----------
-    exp_time : str, optional
-    noise : float, optional
-    nframes : float, optional
-    channels : float, optional
+    exp_time : list of float, optional
+        Exposure times per frame, in seconds (pixel dwell times for
+        scanning modalities).
+    noise : list of bool, optional
+        Whether to add detector noise.
+    nframes : list of int, optional
+        Numbers of frames.
+    channels : list of list of str, optional
+        Channels to image.
 
     Returns
     -------

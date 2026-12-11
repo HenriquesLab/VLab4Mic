@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vlab4mic"
-version = "0.1.1"
+version = "1.1.0"
 description = "VLab4Mic: A virtual laboratory for microscopy simulation and validation"
 keywords = [
     "microscopy",
@@ -53,7 +53,7 @@ dependencies = [
 [project.optional-dependencies]
 all = ["vlab4mic[dev,test,notebooks]"]
 notebooks = [
-    "vlab4micjupyter"
+    "vlab4micjupyter>=0.2.7"
 ]
 dev = [
     "pre-commit>=3.7.0",
