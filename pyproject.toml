@@ -53,7 +53,7 @@ dependencies = [
 [project.optional-dependencies]
 all = ["vlab4mic[dev,test,notebooks]"]
 notebooks = [
-    "vlab4micjupyter>=0.2.1"
+    "vlab4micjupyter>=0.2.7"
 ]
 dev = [
     "pre-commit>=3.7.0",

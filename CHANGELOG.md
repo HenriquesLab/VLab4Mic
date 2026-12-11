@@ -38,7 +38,7 @@ review of the manuscript. The version number moves from 0.1.1 to 1.1.0.
   sample positioned from an image (`image4vsample`), and a reference image
   with an optional mask.
 - Notebook `VLab4Mic_distinguishability.ipynb`; the `notebooks` extra now
-  requires `vlab4micjupyter>=0.2.1`.
+  requires `vlab4micjupyter>=0.2.7`.
 - Probe tilt (`binding.tilt`, `probe_tilt_theta`), with the wobble applied
   about the tilted axis.
 - Photobleaching across frames for every imaging method
