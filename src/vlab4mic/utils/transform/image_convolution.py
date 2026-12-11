@@ -25,9 +25,12 @@ Section: convolve in 3D, use zrange to get the emitters to be considered
 
 
 # keep
-def voxelate_points_withrange(coordinates, bin_pixelsize, ranges):
+def voxelate_points_withrange(coordinates, bin_pixelsize, ranges, weights=None):
     """
     3D histogram of coordinates in cubic voxels of side bin_pixelsize.
+
+    With weights (one per coordinate), each coordinate counts its weight
+    instead of 1.
 
     Voxels start at the lower limit of each range (one (min, max) pair per
     axis, XYZ); the grid is extended to cover the whole range. All lengths
@@ -43,7 +46,9 @@ def voxelate_points_withrange(coordinates, bin_pixelsize, ranges):
     binrange = [
         (r[0], r[0] + n * bin_pixelsize) for r, n in zip(ranges, nbins)
     ]
-    hist3D, edges = np.histogramdd(coordinates, bins=nbins, range=binrange)
+    hist3D, edges = np.histogramdd(
+        coordinates, bins=nbins, range=binrange, weights=weights
+    )
     return hist3D
 
 
@@ -65,13 +70,14 @@ def voxelize_active_fluorophores_withrange(
     Returns the 3D histogram of photons.
     """
     activated = photons_in_frame > 0
-    activated_coordinates = coordinates[activated, :]
-    photons_per_emitter = photons_in_frame[activated]
-    coordinates_intensity = []
-    coordinates_intensity = np.repeat(
-        activated_coordinates, repeats=photons_per_emitter, axis=0
+    # each emitter counts its photons: the same histogram as one point per
+    # photon, without building an array the size of the photon count
+    voxel = voxelate_points_withrange(
+        coordinates[activated, :],
+        bin_pixelsize,
+        ranges,
+        weights=photons_in_frame[activated],
     )
-    voxel = voxelate_points_withrange(coordinates_intensity, bin_pixelsize, ranges)
     return voxel
 
 

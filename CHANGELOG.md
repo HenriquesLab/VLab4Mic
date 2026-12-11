@@ -77,6 +77,9 @@ review of the manuscript. The version number moves from 0.1.1 to 1.1.0.
   operations).
 
 ### Fixed
+- Images with many photons per emitter (point scanning, long exposures)
+  were slow and memory-hungry: emitters are now voxelised with their photon
+  counts as weights instead of one point per photon. Images are identical.
 - Structural integrity kept the removed patch when the remainder split.
 - Sequence targets averaged one residue too many and missed repeated
   motifs.
