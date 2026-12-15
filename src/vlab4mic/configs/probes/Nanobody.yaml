@@ -12,8 +12,9 @@ binding:
   efficiency: 1
   orientation: [0,0,1]
   wobble_range:
-    theta:
+    theta: 10
     phi:
+  tilt: 0  # mean angle (degrees) between probe axis and surface normal
   distance:
     to_target: 10
     between_targets: estimate

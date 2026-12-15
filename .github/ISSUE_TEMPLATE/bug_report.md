@@ -21,8 +21,7 @@ If the bug occurs in a notebook (Jupyter or Google Colab), please also include:
 - The full cell contents at that point, e.g.:
 ```python
 # Cell 5
-experiment = Experiment(...)
-experiment.run()
+experiment_widgets.select_probe_widget(my_experiment).show()
 ```
 - Any relevant output or widget state from preceding cells that may affect the result
 
@@ -38,7 +37,8 @@ If applicable, add screenshots or example output images to help explain your pro
 **Environment (please complete the following information):**
  - OS: [e.g. Ubuntu 22.04, macOS 14, Windows 11]
  - Python version: [e.g. 3.10]
- - VLab4Mic version: [e.g. 0.2.1 — run `import vlab4mic; print(vlab4mic.__version__)`]
+ - VLab4Mic version: [e.g. 1.1.0 — run `import vlab4mic; print(vlab4mic.__version__)`]
+ - vlab4micjupyter version, if you use the notebooks: [e.g. 0.2.1 — run `pip show vlab4micjupyter`]
  - How you are running VLab4Mic: [e.g. Jupyter Notebook, Google Colab, Python script]
 
 **Additional context**

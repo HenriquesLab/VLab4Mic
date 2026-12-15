@@ -1,0 +1,25 @@
+name: ATTO647N
+# ATTO 647N parameters from Nature Machine Intelligence paper
+# "Development of AI-assisted microscopy frameworks through realistic simulation with pySTED"
+# Reference: https://doi.org/10.1038/s42256-024-00903-w
+#
+# ATTO 647N properties:
+# - Quantum yield: 0.65 photons/photon (2× higher than AF647 at 0.33)
+# - Fluorescence lifetime: 3.5 ns
+# - Triplet state lifetime: 25 µs (causes blinking)
+# - Photobleaching: very low (k1 = 1.3e-15, k0 = 0)
+# - Excitation: 635 nm, Emission: 665 nm
+# - STED depletion: 750 nm (σ_STED = 4.8e-22 m²)
+# - Intersystem crossing: 1.45 s⁻¹
+
+emission:
+    type: constant
+    photon_yield: 150000  # ~2× AF647 (100,000) due to 2× higher quantum yield (0.65 vs 0.33)
+    photobleaching_rate: 0.00001  # Very low: k1 = 1.3e-15, k0 = 0 (extremely photostable)
+
+blinking_rates:
+    initial_state: 1  # Starts in emitting state
+    kbleach: 0.000001  # Minimal photobleaching
+    koff: 0.04  # Triplet state: 25 µs lifetime → ~40 kHz transition rate
+    kon: 0.04  # Recovery rate from triplet state
+    photons_per_blink: 5000  # Moderate blink duration based on triplet lifetime

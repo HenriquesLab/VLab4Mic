@@ -38,7 +38,10 @@ def download_suggested_structures(
     download_dir: Optional[str] = None,
 ) -> None:
     """
-    Downloads PDB *.cif files for the suggested structures in the given path.
+    Downloads the RCSB *.cif file of each structure configured in the given path.
+
+    Configuration files whose name starts with ``_template`` are skipped, and
+    so are structures whose .cif file already exists.
 
     Args:
         data_path: The path to the data directory containing a ``structures``
@@ -86,8 +89,10 @@ def download_file(url: str, fname: str, chunk_size: int = 1024) -> None:
 
     Args:
         url: The URL of the file to download.
-        fname: The file name to save the downloaded file as.
-        chunk_size: The size of the chunks to download the file in. Defaults to 1024.
+        fname: The file name to save the downloaded file as. Parent
+            directories are created if needed.
+        chunk_size: The size of the chunks to download the file in, in bytes.
+            Defaults to 1024.
 
     Returns:
         None

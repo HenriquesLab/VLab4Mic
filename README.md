@@ -23,9 +23,10 @@ Whether you are new to Python or an experienced bioimage researcher, VLab4Mic pr
 
 - Build **virtual samples** from PDB/CIF structures  
 - Apply **direct or indirect fluorescent labeling**  
-- Introduce **Structural integrity**, crowding, and structural variation  
+- Model **structural integrity**, crowding, and structural variation  
 - Simulate image acquisition across modalities  
 - Run **parameter sweeps** to explore experimental conditions  
+- Measure **structural distinguishability**: how well an experiment tells two candidate structures apart  
 - Compare **noiseless vs. realistic** acquisitions  
 
 This README is written to be friendly for beginners while maintaining the technical depth experienced users expect.
@@ -61,11 +62,12 @@ The easiest way to start.
 ✔ Works in browser  
 ✔ Always up to date  
 
-### 👉 Click to open the main notebook:
+### 👉 Click to open a notebook:
 | Category | Description | Notebook | Colab |
 |---------|-------------|----------|-------|
 | **Main Interface** | Create virtual samples & simulate imaging | [Notebook](https://github.com/HenriquesLab/VLab4Mic/blob/main/notebooks/VLab4Mic_main.ipynb) | [Open in Colab](https://githubtocolab.com/HenriquesLab/VLab4Mic/blob/main/notebooks/VLab4Mic_main.ipynb) |
 | **Parameter Sweeps** | Configure & run simulation sweeps | [Notebook](https://github.com/HenriquesLab/VLab4Mic/blob/main/notebooks/VLab4Mic_parameter_sweeps.ipynb) | [Open in Colab](https://githubtocolab.com/HenriquesLab/VLab4Mic/blob/main/notebooks/VLab4Mic_parameter_sweeps.ipynb) |
+| **Structural Distinguishability** | Score how well imaging methods tell two structures apart | [Notebook](https://github.com/HenriquesLab/VLab4Mic/blob/main/notebooks/VLab4Mic_distinguishability.ipynb) | [Open in Colab](https://githubtocolab.com/HenriquesLab/VLab4Mic/blob/main/notebooks/VLab4Mic_distinguishability.ipynb) |
 
 ### Video Tutorials
 
@@ -82,7 +84,7 @@ The easiest way to start.
 
 ---
 
-# � Option 2 — LabConstrictor Desktop App (No Python Required)
+# 🟡 Option 2 — LabConstrictor Desktop App (No Python Required)
 
 The easiest way to run VLab4Mic **locally** — no Python, no conda, no terminal.
 
@@ -129,7 +131,8 @@ Installation time depends on your hardware and internet connection, but should t
 
 VLab4Mic downloads required PDB/CIF structure files on first use and stores them
 in your user folder at `~/.vlab4mic/structures`. To use a different location,
-set `VLAB4MIC_STRUCTURE_DIR` before running VLab4Mic.
+set `VLAB4MIC_STRUCTURE_DIR` before running VLab4Mic. Results are saved to
+`~/vlab4mic_outputs` unless `VLAB4MIC_OUTPUT_DIR` is set.
 
 ---
 
@@ -168,12 +171,12 @@ images, noiseless, experiment = image_vsample(
 
 fig, axs = plt.subplots(1, len(modalities))
 for i, mod in enumerate(modalities):
-    axs[i].imshow(images[mod][0], cmap="magma")
+    axs[i].imshow(images[mod]["ch0"][0], cmap="magma")  # channel "ch0", frame 0
     axs[i].set_title(mod)
 plt.show()
 ```
 
-For more examples see `/examples`.
+For more examples see [`examples/`](examples/) and the [manual](manual.md).
 
 When running example scripts, total runtime depends on your hardware and internet connection, but should take around 5 minutes.
 
@@ -194,6 +197,9 @@ When running example scripts, total runtime depends on your hardware and interne
 ### ✔ Virtual sample creation  
 ### ✔ Imaging simulations  
 ### ✔ Parameter sweeps  
+### ✔ Repeated realisations and structural distinguishability (ROC AUC with confidence interval, permutation test and null control)  
+### ✔ Probe tilt and wobble, photobleaching, photon-limited SMLM precision and pixel dwell time  
+### ✔ Export of emitter and localisation tables (ThunderSTORM-style CSV)  
 ### ✔ Widget-based GUI  
 ### ✔ Flexible Python API  
 

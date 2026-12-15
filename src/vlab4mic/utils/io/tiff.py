@@ -5,6 +5,22 @@ import os
 
 
 def write_tif(image_stack: np.ndarray, dirname: str, notes: str):
+    """
+    Write an image stack to a "<YYYYMMDD>_<notes>.tif" BigTIFF file in dirname.
+
+    The stack is cast to uint16, or to uint32 if its maximum is 65535 or
+    more. If the file exists, "_1", "_2", ... is appended to the name.
+
+    Parameters
+    ----------
+    image_stack : numpy.ndarray
+        Image or stack of images.
+    dirname : str
+        Output directory, ending with a path separator (it is joined by
+        string concatenation).
+    notes : str
+        Text added to the file name.
+    """
     now = datetime.now()  # dd/mm/YY H:M:S
     dt_string = now.strftime("%Y%m%d") + "_"
     # adjust intensities to match pixel depth

@@ -5,10 +5,12 @@ PSF:
   resolution:  # in nanometers, as standard deviations
     X: 20
     Y: 20
-    Z: 20
+    Z: 300  # 2D STED: depletion is lateral only, axial width is confocal-like
   voxelsize: 5
 depth: 100  # in nanometers
 detector:
+  # true: point-scanning; exposure time is the pixel dwell time
+  scanning: false
   FOV_size: # in nanometers. Default unless changed 
     X: 1000
     Y: 1000
@@ -19,6 +21,7 @@ detector:
       mean: 0
       standard_dev: 1
     gain: 1 
+    em_gain: false  # true: EMCCD gamma-distributed gain (excess noise factor 2)
     baselevel:
       mean: 0
       standard_dev: 1
