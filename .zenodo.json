@@ -1,0 +1,52 @@
+{
+  "title": "VLab4Mic: a structure-based simulator for assessing structural distinguishability in super-resolution microscopy",
+  "upload_type": "software",
+  "description": "<p>VLab4Mic builds virtual samples from atomic models or experimental measurements, places labels at chosen molecular sites and simulates images of the same sample across microscopy methods. By varying structure, labelling and imaging independently, researchers can estimate how reliably each setup distinguishes candidate structures before imaging their sample.</p>",
+  "creators": [
+    {
+      "name": "Martínez, Damián",
+      "affiliation": "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal; Gulbenkian Institute for Molecular Medicine, Oeiras, Portugal"
+    },
+    {
+      "name": "Saraiva, Bruno M.",
+      "affiliation": "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal"
+    },
+    {
+      "name": "Shakespeare, Tayla",
+      "affiliation": "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal"
+    },
+    {
+      "name": "Del Rosario, Mario",
+      "affiliation": "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal; Faculty of Science and Engineering, Cell Biology, Åbo Akademi University, Turku, Finland; InFLAMES Research Flagship Centre, University of Turku, Turku, Finland"
+    },
+    {
+      "name": "Henriques, Ricardo",
+      "affiliation": "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal"
+    }
+  ],
+  "license": "mit",
+  "keywords": [
+    "microscopy",
+    "simulation",
+    "super-resolution",
+    "SMLM",
+    "STED",
+    "fluorescence",
+    "labelling",
+    "structural biology"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.64898/2026.06.02.729521",
+      "relation": "isSupplementTo",
+      "scheme": "doi",
+      "resource_type": "publication-preprint"
+    },
+    {
+      "identifier": "10.5281/zenodo.20719843",
+      "relation": "references",
+      "scheme": "doi",
+      "resource_type": "dataset"
+    }
+  ]
+}
