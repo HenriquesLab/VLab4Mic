@@ -6,7 +6,7 @@ The project started as `supra_molecular_simulator`, was renamed to
 `supramolsim`, and later became `vlab4mic`. Older entries preserve that package
 history so releases can be traced back to the corresponding version bumps.
 
-## [1.1.0] - Unreleased
+## [1.1.0] - 2026-12-15
 
 Revision release. Model corrections and new analyses requested in the
 review of the manuscript. The version number moves from 0.1.1 to 1.1.0.
