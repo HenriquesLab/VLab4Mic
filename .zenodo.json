@@ -5,23 +5,28 @@
   "creators": [
     {
       "name": "Martínez, Damián",
-      "affiliation": "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal; Gulbenkian Institute for Molecular Medicine, Oeiras, Portugal"
+      "affiliation": "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal; Gulbenkian Institute for Molecular Medicine, Oeiras, Portugal",
+      "orcid": "0000-0002-5906-598X"
     },
     {
       "name": "Saraiva, Bruno M.",
-      "affiliation": "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal"
+      "affiliation": "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal",
+      "orcid": "0000-0002-9151-5477"
     },
     {
       "name": "Shakespeare, Tayla",
-      "affiliation": "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal"
+      "affiliation": "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal",
+      "orcid": "0000-0002-4159-0460"
     },
     {
       "name": "Del Rosario, Mario",
-      "affiliation": "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal; Faculty of Science and Engineering, Cell Biology, Åbo Akademi University, Turku, Finland; InFLAMES Research Flagship Centre, University of Turku, Turku, Finland"
+      "affiliation": "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal; Faculty of Science and Engineering, Cell Biology, Åbo Akademi University, Turku, Finland; InFLAMES Research Flagship Centre, University of Turku, Turku, Finland",
+      "orcid": "0000-0002-0430-1463"
     },
     {
       "name": "Henriques, Ricardo",
-      "affiliation": "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal"
+      "affiliation": "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal",
+      "orcid": "0000-0002-2043-5234"
     }
   ],
   "license": "mit",
