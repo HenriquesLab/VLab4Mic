@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: "If you use VLab4Mic, please cite it using the metadata below."
+type: software
+title: "VLab4Mic: a structure-based simulator for assessing structural distinguishability in super-resolution microscopy"
+abstract: >-
+  VLab4Mic builds virtual samples from atomic models or experimental
+  measurements, places labels at chosen molecular sites and simulates images of
+  the same sample across microscopy methods. By varying structure, labelling and
+  imaging independently, researchers can estimate how reliably each setup
+  distinguishes candidate structures before imaging their sample.
+authors:
+  - given-names: "Damián"
+    family-names: "Martínez"
+    orcid: "https://orcid.org/0000-0002-5906-598X"
+    affiliation: "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal; Gulbenkian Institute for Molecular Medicine, Oeiras, Portugal"
+  - given-names: "Bruno M."
+    family-names: "Saraiva"
+    orcid: "https://orcid.org/0000-0002-9151-5477"
+    affiliation: "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal"
+  - given-names: "Tayla"
+    family-names: "Shakespeare"
+    orcid: "https://orcid.org/0000-0002-4159-0460"
+    affiliation: "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal"
+  - given-names: "Mario"
+    family-names: "Del Rosario"
+    orcid: "https://orcid.org/0000-0002-0430-1463"
+    affiliation: "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal; Faculty of Science and Engineering, Cell Biology, Åbo Akademi University, Turku, Finland; InFLAMES Research Flagship Centre, University of Turku, Turku, Finland"
+  - given-names: "Ricardo"
+    family-names: "Henriques"
+    orcid: "https://orcid.org/0000-0002-2043-5234"
+    affiliation: "Instituto de Tecnologia Química e Biológica António Xavier, Universidade Nova de Lisboa, Oeiras, Portugal"
+version: "1.1.0"
+date-released: "2026-12-15"
+doi: "10.5281/zenodo.21888938"
+repository-code: "https://github.com/HenriquesLab/VLab4Mic"
+url: "https://vlab4mic.henriqueslab.org/"
+license: MIT
+keywords:
+  - microscopy
+  - simulation
+  - super-resolution
+  - SMLM
+  - STED
+  - fluorescence
+  - labelling
+  - structural biology
