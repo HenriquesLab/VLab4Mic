@@ -1,4 +1,36 @@
+"""Fig. 1c: HIV-1 capsid probes, orientation/depth grid and imaging methods.
 
+Makes three figures of the HIV-1 capsid (PDB 3J3Y), random seed 24.
+
+1) Orientation and depth grid. 25 capsids labelled with the Antibody
+   template (DoL 4) at the sequence SPRTLNA are placed on a 5 x 5 grid in
+   a 1000 x 1000 x 100 nm sample. Down one axis the capsid is rotated
+   about x from 0 to 180 degrees; along the other its z position goes from
+   0 to 100 nm. The grid is imaged by SMLM with a 100 nm depth of field,
+   2 nm lateral and axial precision, 30 localisations per emitter and an
+   exposure time of 0.0001. The figure shows the emitter field, seen from
+   above, and the SMLM image.
+2) Probes. Four 3D views of one capsid, seen from above:
+   - capsid atoms (1% of the assembly) with the SPRTLNA target sites
+     (Linker template at 0 nm);
+   - the target sites alone;
+   - the anti-p24_primary_antibody_HIV template (DoL 6), with probe
+     sources and fluorophores;
+   - the default probe (NHS_ester), fluorophores only.
+3) Imaging methods. One capsid labelled with HIV_capsid_p24_direct at
+   10% labelling efficiency, in a 500 x 500 x 10 nm sample, imaged by
+   STED, SMLM (2 nm lateral precision, 5 nm lateral resolution) and
+   Airyscan.
+
+Run:     python fig1c_probes_modalities.py
+Cost:    heavy; parsing 3J3Y takes several GB of memory and the 25-capsid
+         field is simulated by SMLM.
+Outputs, in the VLab4Mic output directory, prefixed with the date:
+- fig1c_hiv_orientation_depth_grid.png: emitter field and SMLM image of
+  the grid;
+- fig1c_hiv_probes.png: the four probe views;
+- fig1c_hiv_parameters_mods.png: STED, SMLM and Airyscan images.
+"""
 from vlab4mic.utils.transform.points_transforms import rotate_point
 import numpy as np
 from vlab4mic import experiments
@@ -102,7 +134,7 @@ ax.set_title("SMLM")
 ax.set_xticklabels([])
 ax.set_yticklabels([])
 
-filename = myexperiment2.date_as_string + 'vlab4mic_fig3_panelB.png'
+filename = myexperiment2.date_as_string + 'fig1c_hiv_orientation_depth_grid.png'
 filename2 = os.path.join(myexperiment2.output_directory, filename)
 fig.savefig(filename2,dpi=300, bbox_inches='tight')
 plt.close()

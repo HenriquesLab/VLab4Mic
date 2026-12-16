@@ -1,3 +1,25 @@
+"""Fig. 1c: labelling efficiency and structural integrity on the HIV-1 capsid.
+
+One HIV-1 capsid (PDB 3J3Y) labelled with the HIV_capsid_p24_direct
+template (fluorophores placed directly on the SPRTLNA epitopes), imaged by
+SMLM at its default parameters (random seed 1). Structural integrity
+clusters are 20 A (small) and 100 A (large). One parameter is varied at a
+time, and the particle is rebuilt and reimaged for each value:
+- structural integrity 1.0, 0.6 and 0.4 (labelling efficiency 1);
+- labelling efficiency 1.0, 0.5 and 0.2 (structural integrity 1).
+
+Each row shows a centre crop of the SMLM image (zoom 0.6) next to the
+emitters of the particle, seen from above. Axes of the images are hidden
+and no scale bars are drawn.
+
+Run:     python fig1c_efficiency_and_integrity.py
+Cost:    moderate; parsing 3J3Y takes several GB of memory and six images
+         are simulated.
+Outputs, in the VLab4Mic output directory, prefixed with the date (3 x 2
+grids; rows: parameter values; columns: SMLM image, emitters):
+- fig1c_hiv_structural_integrity.png
+- fig1c_hiv_labelling_efficiency.png
+"""
 from vlab4mic import experiments
 import matplotlib.pyplot as plt
 from vlab4mic.analysis.metrics import zoom_img
@@ -49,7 +71,7 @@ ax6 = fig.add_subplot(326, projection="3d")
 myexp.coordinate_field.molecules[0].gen_axis_plot(axis_object=ax6, emitter_plotsize=1, view_init=[90,0,0])
 plt.tight_layout()
 
-filename = myexp.date_as_string + 'vlab4mic_fig3_panelc_integrity.png'
+filename = myexp.date_as_string + 'fig1c_hiv_structural_integrity.png'
 filename2 = os.path.join(myexp.output_directory, filename)
 fig.savefig(filename2,dpi=300, bbox_inches='tight')
 plt.close()
@@ -100,7 +122,7 @@ ax6 = fig.add_subplot(326, projection="3d")
 myexp.coordinate_field.molecules[0].gen_axis_plot(axis_object=ax6, emitter_plotsize=1, view_init=[90,0,0])
 plt.tight_layout()
 
-filename = myexp.date_as_string + 'vlab4mic_fig3_panelc_efficiency.png'
+filename = myexp.date_as_string + 'fig1c_hiv_labelling_efficiency.png'
 filename2 = os.path.join(myexp.output_directory, filename)
 fig.savefig(filename2,dpi=300, bbox_inches='tight')
 plt.close()

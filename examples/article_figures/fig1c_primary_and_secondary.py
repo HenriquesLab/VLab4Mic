@@ -1,3 +1,24 @@
+"""Fig. 1c: primary and secondary labelling of the HIV-1 capsid.
+
+HIV-1 capsid (PDB 3J3Y) labelled at the sequence SPRTLNA with an
+Antibody-template primary (1HZH), imaged with STED and SMLM at their
+default parameters (random seed 25). Three labelling schemes, one per row:
+1) primary antibody only (Antibody template defaults);
+2) primary antibody plus a secondary nanobody (Nanobody template, DoL 2,
+   bound to the primary);
+3) primary antibody plus a secondary antibody (Antibody template, DoL 4,
+   wobble 15 degrees, Supp. Table S1).
+
+Columns: the labelled particle seen from above (target sites in #01579D,
+fluorophores drawn on the probes), the STED image and the SMLM image. Both
+images are centre crops (zoom 0.5); the SMLM images carry a 100 nm scale
+bar.
+
+Run:     python fig1c_primary_and_secondary.py
+Cost:    moderate; the capsid is relabelled and imaged three times.
+Output, in the VLab4Mic output directory:
+<date>fig1c_hiv_primary_and_secondary.png (3 x 3 grid).
+"""
 from vlab4mic.experiments import image_vsample
 from vlab4mic.analysis import metrics
 from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
@@ -180,7 +201,7 @@ ax9.add_artist(scalebar3)
 plt.tight_layout()
 
 # save figure
-name = experiment1.date_as_string + 'Fig3_primaryandsecondary_panel.png'
+name = experiment1.date_as_string + 'fig1c_hiv_primary_and_secondary.png'
 filename = os.path.join(experiment1.output_directory, name)
 labelled_figure.savefig(filename, dpi=300, bbox_inches='tight')
 plt.close()
