@@ -39,7 +39,9 @@ Some scripts depend on the outputs of others:
 |---|---|---|
 | Fig. 1a | `fig1a_renderings.py` | Renderings of the VLab4Mic workflow on the HIV-1 capsid |
 | Fig. 1b | `fig1b_multiple_structures.py` | Different structures and probes: labelled models and SMLM images |
-| Fig. 1c | `fig1c_parameter_sweeps.py` | Parameter sweeps on the HIV-1 capsid |
+| Fig. 1c (labelling efficiency, structural integrity) | `fig1c_efficiency_and_integrity.py` | Labelling efficiency and structural integrity sweeps on the HIV-1 capsid |
+| Fig. 1c (primary and secondary labelling) | `fig1c_primary_and_secondary.py` | HIV-1 capsid with primary antibody alone or with a secondary nanobody or antibody |
+| Fig. 1c (probes, imaging methods) | `fig1c_probes_modalities.py` | Probe views of the HIV-1 capsid, and STED, SMLM and Airyscan images |
 | Fig. 1d | `fig1d_clathrin.py` | Dome and flat clathrin lattices, labelled and imaged |
 | Fig. 2 | `fig2_distinguishability.py` | Distinguishability of dome and flat clathrin lattices; also writes the data for Extended Data Fig. 1 |
 | Extended Data Fig. 1a–c | `ed_fig1_clathrin_blur_linkage.py` | Dome vs flat lattices against PSF width and linkage error |

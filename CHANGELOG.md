@@ -6,6 +6,19 @@ The project started as `supra_molecular_simulator`, was renamed to
 `supramolsim`, and later became `vlab4mic`. Older entries preserve that package
 history so releases can be traced back to the corresponding version bumps.
 
+## [1.1.1] - 2026-12-16
+
+### Fixed
+- Windows: simulations failed with a `UnicodeDecodeError` when reading
+  `ATTO647N.yaml`. Only comments in the file changed, so results are the same
+  as in 1.1.0.
+
+### Changed
+- Replaced the Fig. 1c script with the three scripts that generate its panels
+  (`fig1c_efficiency_and_integrity.py`, `fig1c_primary_and_secondary.py` and
+  `fig1c_probes_modalities.py`).
+- Added citation metadata (`CITATION.cff` and `.zenodo.json`).
+
 ## [1.1.0] - 2026-12-15
 
 Revision release. Model corrections and new analyses requested in the
